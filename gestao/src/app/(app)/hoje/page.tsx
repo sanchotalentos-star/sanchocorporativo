@@ -15,7 +15,7 @@ export default async function Hoje() {
   const { data: confParada } = await sb.from("configuracoes").select("valor").eq("chave", "dias_oportunidade_parada").maybeSingle();
   const diasParada = Number(confParada?.valor ?? 7);
 
-  const [semana, mes, streak, followups, paradas, recentesAtiv, clientes, hojeQtd] = await Promise.all([
+  const [semana, mes, streak, followups, paradas, recentesAtiv, clientes, hojeQtd, tarefasRD] = await Promise.all([
     carregarMetas(sb, "semana"),
     carregarMetas(sb, "mes"),
     sb.rpc("streak_atividades", { p_agente: agente.id }),
@@ -29,6 +29,9 @@ export default async function Hoje() {
       .not("cliente_id", "is", null).order("ocorrida_em", { ascending: false }).limit(40),
     sb.from("clientes").select("id, nome").order("nome").limit(2000),
     sb.from("atividades").select("id", { count: "exact", head: true }).eq("agente_id", agente.id).gte("ocorrida_em", hoje + "T03:00:00Z"),
+    // tarefas pendentes no RD (agenda de follow-up), vencidas ou para hoje/amanhã
+    sb.from("rd_tarefas").select("rd_id, assunto, vence_em, oportunidades(rd_id, nome)").eq("agente_id", agente.id)
+      .eq("concluida", false).lte("vence_em", somarDias(hoje, 1) + "T23:59:59").order("vence_em"),
   ]);
 
   // follow-up resolvido = houve atividade com o mesmo cliente depois de registrado
@@ -51,7 +54,18 @@ export default async function Hoje() {
   })).values()].filter(Boolean).slice(0, 6) as { id: string; nome: string }[];
 
   type Parada = { id: string; rd_id: string; nome: string; valor: number; etapa_desde: string; funil_etapas: { nome: string } | null };
+  type TarefaRD = { rd_id: string; assunto: string | null; vence_em: string; oportunidades: { rd_id: string; nome: string } | null };
+  const tarefas = (tarefasRD.data ?? []) as unknown as TarefaRD[];
   const prioridades = [
+    ...tarefas.map((t) => {
+      const dia = t.vence_em.slice(0, 10);
+      return {
+        texto: t.assunto?.trim() || "Tarefa no RD",
+        detalhe: `${t.oportunidades?.nome ?? "RD"} · ${dia < hoje ? "vencida em " : ""}${dataBR(dia)}`,
+        atrasado: dia < hoje,
+        href: t.oportunidades ? `https://crm.rdstation.com/app/deals/${t.oportunidades.rd_id}` : undefined,
+      };
+    }),
     ...pendentes.map((f) => ({ texto: f.proximo_passo ?? "Follow-up", detalhe: `${f.clientes?.nome ?? "Sem cliente"} · ${f.proximo_passo_em < hoje ? "atrasado desde " : ""}${dataBR(f.proximo_passo_em)}`, atrasado: f.proximo_passo_em < hoje, href: undefined as string | undefined })),
     ...((paradas.data ?? []) as unknown as Parada[]).map((o) => ({
       texto: `Destravar: ${o.nome}`,
@@ -80,9 +94,11 @@ export default async function Hoje() {
       </header>
 
       <section className="rounded-2xl bg-texto p-4 text-white">
-        <div className="flex items-center justify-between">
-          <h2 className="titulo text-lg text-marca">Suas 3 prioridades</h2>
-          <span className="text-xs text-white/60">{hojeQtd.count ?? 0} atividades hoje</span>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <h2 className="titulo text-lg text-marca whitespace-nowrap">Suas 3 prioridades</h2>
+          <span className="text-xs text-white/60">
+            {tarefas.length > 3 && <>{tarefas.length} tarefas pendentes no RD · </>}{hojeQtd.count ?? 0} atividades hoje
+          </span>
         </div>
         {prioridades.length === 0 ? (
           <p className="mt-2 text-sm text-white/80">Nenhum follow-up vencendo e nenhuma oportunidade parada. Hora de prospectar! 🚀</p>

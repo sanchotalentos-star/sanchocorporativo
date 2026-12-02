@@ -44,3 +44,4 @@ next-env.d.ts
 /data/
 /supabase/seed/*_privado.sql
 /rd-inspecao/
+/docs/*_privado.md

@@ -79,7 +79,7 @@
       "enabled": true,
       // Specifies an ordered list of seed files to load during db reset.
       // Supports glob patterns relative to supabase directory: "./seeds/*.sql"
-      "sql_paths": ["./seed/00_base.sql", "./seed/01_talentos_privado.sql", "./seed/02_demo.sql"]
+      "sql_paths": ["./seed/00_base.sql", "./seed/01_talentos_privado.sql", "./seed/03_mapeamento_rd_privado.sql"]
     },
 
     "network_restrictions": {

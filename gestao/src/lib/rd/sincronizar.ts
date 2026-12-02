@@ -6,7 +6,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { rdGet } from "./cliente";
-import { mapearDeal, normalizar, tipoAtividadeDeTarefa, type MapeamentoRD, type Obj } from "./mapear";
+import { mapearDeal, normalizar, tipoAtividadeDeTarefa, type MapeamentoRD, type Obj, type TalentoRef } from "./mapear";
 
 type Contagens = Record<string, number>;
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -60,8 +60,10 @@ export async function sincronizarRD(sb: SupabaseClient, disparo: "agendado" | "m
     c.etapas = etapas.length;
 
     // mapa de agentes
-    const { data: ags } = await sb.from("agentes").select("id, rd_user_id").not("rd_user_id", "is", null);
-    const agentePorRdUser = new Map((ags ?? []).map((a) => [a.rd_user_id as string, a.id as string]));
+    // A conta da Sancho usa um único usuário no RD: o agente vem do campo "Agente" da negociação.
+    const { data: ags } = await sb.from("agentes").select("id, rd_user_id, rd_nome_agente");
+    const agentePorRdUser = new Map((ags ?? []).filter((a) => a.rd_user_id).map((a) => [a.rd_user_id as string, a.id as string]));
+    const agentePorNomeRD = new Map((ags ?? []).filter((a) => a.rd_nome_agente).map((a) => [normalizar(a.rd_nome_agente as string), a.id as string]));
 
     // 3. Empresas
     const orgs = await paginas("/organizations", "organizations", { order: "updated_at", direction: "desc" },
@@ -70,7 +72,7 @@ export async function sincronizarRD(sb: SupabaseClient, disparo: "agendado" | "m
       const dono = o.user?.id ?? o.user_id ?? null;
       return {
         rd_id: String(o.id ?? o._id), nome: o.name, segmento: o.organization_segments?.[0]?.name ?? null,
-        rd_dono_id: dono ? String(dono) : null, dono_agente_id: dono ? agentePorRdUser.get(String(dono)) ?? null : null,
+        rd_dono_id: dono ? String(dono) : null, // dono_agente_id: calculado por recalcular_donos_clientes()
         criado_rd_em: o.created_at ?? null, raw: o, sincronizado_em: new Date().toISOString(),
       };
     }), (l) => sb.from("clientes").upsert(l, { onConflict: "rd_id" }));
@@ -85,13 +87,8 @@ export async function sincronizarRD(sb: SupabaseClient, disparo: "agendado" | "m
       const { data } = await sb.from("clientes").select("id, rd_id").in("rd_id", orgIds.slice(i, i + 300));
       (data ?? []).forEach((x) => clientePorRd.set(x.rd_id, x.id));
     }
-    const { data: tals } = await sb.from("talentos").select("id, nome, rd_valor_campo");
-    const talentoPorNome = new Map<string, string>();
-    (tals ?? []).forEach((t) => {
-      talentoPorNome.set(normalizar(t.nome), t.id);
-      if (t.rd_valor_campo) talentoPorNome.set(normalizar(t.rd_valor_campo), t.id);
-    });
-    const ctx = { agentePorRdUser, clientePorRd, talentoPorNome, mapeamento };
+    const { data: tals } = await sb.from("talentos").select("id, nome, apelidos").eq("ativo", true);
+    const ctx = { agentePorNomeRD, agentePorRdUser, clientePorRd, talentos: (tals ?? []) as TalentoRef[], mapeamento };
     const linhas = deals.map((d) => mapearDeal(d, ctx));
 
     // detectar mudança de etapa (histórico + etapa_desde)
@@ -119,21 +116,25 @@ export async function sincronizarRD(sb: SupabaseClient, disparo: "agendado" | "m
         (l) => sb.from("oportunidade_etapas_hist").insert(l));
     }
     c.negociacoes = linhas.length;
+    const { data: donos } = await sb.rpc("recalcular_donos_clientes");
+    c.donos_atualizados = Number(donos ?? 0);
     c.mudancas_etapa = mudaram.length;
 
-    // 5. Tarefas concluídas → contam como atividade (sem digitar de novo)
-    const tarefas = await paginas("/tasks", "tasks", { done: "true", order: "done_date", direction: "desc" },
-      desde ? (t) => !!t.done_date && new Date(t.done_date) < desde : undefined);
-    const { data: opsRd } = await sb.from("oportunidades").select("id, rd_id, cliente_id")
+    // 5. Tarefas: pendentes viram agenda de follow-up; concluídas contam como atividade.
+    //    Responsável = agente da negociação (a conta tem um usuário só).
+    const tarefas = await paginas("/tasks", "tasks", {});
+    const { data: opsRd } = await sb.from("oportunidades").select("id, rd_id, cliente_id, agente_id")
       .in("rd_id", [...new Set(tarefas.map((t) => String(t.deal_id ?? t.deal?.id ?? "")).filter(Boolean))].slice(0, 1000));
     const opPorRd = new Map((opsRd ?? []).map((o) => [o.rd_id, o]));
     const linhasTarefa = tarefas.map((t) => {
       const users: Obj[] = t.users ?? (t.user ? [t.user] : []);
       const dono = users[0]?.id ?? users[0]?._id;
+      const op = opPorRd.get(String(t.deal_id ?? t.deal?.id ?? ""));
       return {
         rd_id: String(t.id ?? t._id),
-        oportunidade_id: opPorRd.get(String(t.deal_id ?? t.deal?.id ?? ""))?.id ?? null,
-        agente_id: dono ? agentePorRdUser.get(String(dono)) ?? null : null,
+        oportunidade_id: op?.id ?? null,
+        cliente_id: op?.cliente_id ?? null,
+        agente_id: op?.agente_id ?? (dono ? agentePorRdUser.get(String(dono)) ?? null : null),
         tipo: t.type ?? null, assunto: t.subject ?? null, vence_em: t.date ?? null,
         concluida: !!t.done, concluida_em: t.done_date ?? null, raw: t, sincronizado_em: agora,
       };
@@ -141,7 +142,7 @@ export async function sincronizarRD(sb: SupabaseClient, disparo: "agendado" | "m
     await emLotes(linhasTarefa, (l) => sb.from("rd_tarefas").upsert(l, { onConflict: "rd_id" }));
     const ativ = linhasTarefa.filter((t) => t.agente_id && t.concluida_em).map((t) => ({
       agente_id: t.agente_id, tipo: tipoAtividadeDeTarefa(t.tipo), oportunidade_id: t.oportunidade_id,
-      cliente_id: t.oportunidade_id ? (opsRd ?? []).find((o) => o.id === t.oportunidade_id)?.cliente_id ?? null : null,
+      cliente_id: t.cliente_id,
       resultado: t.assunto, ocorrida_em: t.concluida_em, fonte: "rd", rd_tarefa_id: t.rd_id,
     }));
     await emLotes(ativ, (l) => sb.from("atividades").upsert(l, { onConflict: "rd_tarefa_id" }));

@@ -17,7 +17,7 @@ export default async function Painel() {
     carregarMetas(sb, "semana"),
     carregarMetas(sb, "mes"),
     sb.from("agentes").select("id, nome, papel").eq("ativo", true).neq("papel", "leitura").order("nome"),
-    sb.from("oportunidades").select("valor, etapa_rd_id").eq("status", "aberta"),
+    sb.from("oportunidades").select("valor, etapa_rd_id, previsao_fechamento").eq("status", "aberta"),
     sb.from("funil_etapas").select("rd_id, probabilidade"),
     sb.from("sync_execucoes").select("iniciada_em, erro").order("iniciada_em", { ascending: false }).limit(1).maybeSingle(),
   ]);
@@ -25,8 +25,12 @@ export default async function Painel() {
   const p = mes.periodo;
   const fatMes = mes.time.get("faturamento") ?? 0;
   const metaCol = mes.linhas.find((l) => l.agenteId === null && l.metrica === "faturamento");
-  const projecao = p.uteisPassados > 0 ? (fatMes / p.uteisPassados) * p.uteisTotais : 0;
   const prob = new Map((etapas ?? []).map((e) => [e.rd_id, Number(e.probabilidade ?? 0) / 100]));
+  // Projeção = já faturado + pipeline ponderado com previsão de fechamento dentro do mês
+  const pondMes = (abertas ?? [])
+    .filter((o) => o.previsao_fechamento && o.previsao_fechamento >= p.inicio && o.previsao_fechamento <= p.fim)
+    .reduce((s, o) => s + Number(o.valor) * (prob.get(o.etapa_rd_id ?? "") ?? 0), 0);
+  const projecao = fatMes + pondMes;
   const pipeTotal = (abertas ?? []).reduce((s, o) => s + Number(o.valor), 0);
   const pipePond = (abertas ?? []).reduce((s, o) => s + Number(o.valor) * (prob.get(o.etapa_rd_id ?? "") ?? 0), 0);
   const fatProj = farol(atingimento(projecao, metaCol?.base ?? null));
@@ -58,7 +62,7 @@ export default async function Painel() {
 
       <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Kpi rotulo="Faturamento do mês" valor={brl(fatMes)} sub={metaCol ? `meta ${brl(metaCol.base)}` : "sem meta coletiva"} />
-        <Kpi rotulo="Projeção do mês" valor={brl(projecao)} sub={metaCol ? `${Math.round(atingimento(projecao, metaCol.base) ?? 0)}% da meta` : "—"} farolCor={COR_FAROL[fatProj]} />
+        <Kpi rotulo="Projeção do mês" valor={brl(projecao)} sub={metaCol ? `${Math.round(atingimento(projecao, metaCol.base) ?? 0)}% da meta · faturado + previsto no mês` : "faturado + pipeline previsto no mês"} farolCor={COR_FAROL[fatProj]} />
         <Kpi rotulo="Pipeline ponderado" valor={brl(pipePond)} sub={`de ${brl(pipeTotal)} em aberto`} />
         <Kpi rotulo="Contratos no mês" valor={String(mes.time.get("contratos") ?? 0)} sub={`ticket médio ${brl(mes.time.get("ticket_medio") ?? 0)}`} />
       </section>
