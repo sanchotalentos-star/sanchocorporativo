@@ -25,17 +25,27 @@ docs/                  plano, mapeamento RD
 Este repositório é **público**. Cachês, clientes e respostas do RD **nunca** são versionados:
 `data/`, `rd-inspecao/` e `supabase/seed/*_privado.sql` estão no `.gitignore`.
 
-## Rodando
+## Rodando localmente (com dados fictícios)
 
 ```bash
-cp .env.example .env.local   # preencher Supabase e RD_STATION_TOKEN
 npm install
-npm run seed:talentos        # lê data/Cast_Sancho_SERVICOS.xlsx
-npm run rd:inspecionar       # gera rd-inspecao/relatorio.md
-npm test
-npm run dev
+npm run seed:talentos        # lê data/Cast_Sancho_SERVICOS.xlsx (fora do git)
+npx supabase start           # Postgres + Auth locais; aplica migrations e seeds (inclui 02_demo.sql)
+cp .env.example .env.local   # URL/chaves que o `supabase start` imprime
+npm run dev                  # http://127.0.0.1:3000
 ```
 
-Banco: aplicar `supabase/migrations/*.sql` em ordem e depois `supabase/seed/*.sql`.
+Logins de teste (link mágico chega na caixa local em http://127.0.0.1:54324):
+crie os usuários `gestor@demo.sancho`, `ana@demo.sancho`, `bia@demo.sancho` em Auth.
+
+```bash
+npm test                     # farol, funil reverso, períodos, mapeamento RD
+npm run rd:inspecionar       # precisa de RD_STATION_TOKEN
+npx tsx --env-file=.env.local scripts/sincronizar.ts   # sincronização manual
+```
+
+Produção: aplicar `supabase/migrations/*.sql` e `supabase/seed/00_base.sql` e `01_talentos_privado.sql`
+(**nunca** o `02_demo.sql`). A sincronização roda de hora em hora via `vercel.json`
+(`/api/cron/sync`, protegido por `CRON_SECRET`) e pelo botão "Atualizar do RD" no Painel.
 Primeiro acesso: o gestor é cadastrado em `agentes` (e-mail + papel `gestor`); o login por
 link mágico vincula automaticamente a conta ao agente com o mesmo e-mail.

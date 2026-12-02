@@ -1,4 +1,139 @@
-import { EmConstrucao } from "@/components/EmConstrucao";
-export default function Pagina() {
-  return <EmConstrucao titulo="Hoje" fase="Fase 1" itens={["Suas 3 prioridades do dia", "Lançamento rápido de atividade (botão +)", "Barras de meta com ritmo diário necessário", "Follow-ups do dia e atrasados"]} />;
+import { Suspense } from "react";
+import Link from "next/link";
+import { BarraMeta } from "@/components/BarraMeta";
+import { LancamentoRapido } from "@/components/LancamentoRapido";
+import { brl } from "@/lib/farol";
+import { carregarMetas } from "@/lib/metas";
+import { dataBR, hojeISO, somarDias } from "@/lib/periodo";
+import { agenteAtual, supabaseServidor } from "@/lib/supabase/server";
+
+export default async function Hoje() {
+  const agente = (await agenteAtual())!;
+  const sb = await supabaseServidor();
+  const hoje = hojeISO();
+
+  const { data: confParada } = await sb.from("configuracoes").select("valor").eq("chave", "dias_oportunidade_parada").maybeSingle();
+  const diasParada = Number(confParada?.valor ?? 7);
+
+  const [semana, mes, streak, followups, paradas, recentesAtiv, clientes, hojeQtd] = await Promise.all([
+    carregarMetas(sb, "semana"),
+    carregarMetas(sb, "mes"),
+    sb.rpc("streak_atividades", { p_agente: agente.id }),
+    sb.from("atividades").select("id, proximo_passo, proximo_passo_em, cliente_id, clientes(nome)")
+      .eq("agente_id", agente.id).not("proximo_passo_em", "is", null).lte("proximo_passo_em", somarDias(hoje, 1))
+      .gte("proximo_passo_em", somarDias(hoje, -30)).order("proximo_passo_em"),
+    sb.from("oportunidades").select("id, rd_id, nome, valor, etapa_desde, funil_etapas(nome)")
+      .eq("agente_id", agente.id).eq("status", "aberta")
+      .lt("etapa_desde", new Date(Date.now() - diasParada * 86400000).toISOString()).order("valor", { ascending: false }).limit(5),
+    sb.from("atividades").select("cliente_id, ocorrida_em, clientes(id, nome)").eq("agente_id", agente.id)
+      .not("cliente_id", "is", null).order("ocorrida_em", { ascending: false }).limit(40),
+    sb.from("clientes").select("id, nome").order("nome").limit(2000),
+    sb.from("atividades").select("id", { count: "exact", head: true }).eq("agente_id", agente.id).gte("ocorrida_em", hoje + "T03:00:00Z"),
+  ]);
+
+  // follow-up resolvido = houve atividade com o mesmo cliente depois de registrado
+  const ultimaPorCliente = new Map<string, string>();
+  for (const a of recentesAtiv.data ?? []) if (a.cliente_id && !ultimaPorCliente.has(a.cliente_id)) ultimaPorCliente.set(a.cliente_id, a.ocorrida_em);
+  type Follow = { id: string; proximo_passo: string | null; proximo_passo_em: string; cliente_id: string | null; clientes: { nome: string } | null };
+  const vistos = new Set<string>();
+  const pendentes = ((followups.data ?? []) as unknown as Follow[])
+    .filter((f) => !f.cliente_id || (ultimaPorCliente.get(f.cliente_id) ?? "") < f.proximo_passo_em + "T23:59:59")
+    .filter((f) => { // um por cliente (o mais antigo)
+      if (!f.cliente_id) return true;
+      if (vistos.has(f.cliente_id)) return false;
+      vistos.add(f.cliente_id);
+      return true;
+    });
+
+  const recentes = [...new Map((recentesAtiv.data ?? []).map((a) => {
+    const c = a.clientes as unknown as { id: string; nome: string } | null;
+    return [c?.id, c];
+  })).values()].filter(Boolean).slice(0, 6) as { id: string; nome: string }[];
+
+  type Parada = { id: string; rd_id: string; nome: string; valor: number; etapa_desde: string; funil_etapas: { nome: string } | null };
+  const prioridades = [
+    ...pendentes.map((f) => ({ texto: f.proximo_passo ?? "Follow-up", detalhe: `${f.clientes?.nome ?? "Sem cliente"} · ${f.proximo_passo_em < hoje ? "atrasado desde " : ""}${dataBR(f.proximo_passo_em)}`, atrasado: f.proximo_passo_em < hoje, href: undefined as string | undefined })),
+    ...((paradas.data ?? []) as unknown as Parada[]).map((o) => ({
+      texto: `Destravar: ${o.nome}`,
+      detalhe: `${brl(Number(o.valor))} · parada em ${o.funil_etapas?.nome ?? "?"} há ${Math.floor((Date.now() - new Date(o.etapa_desde).getTime()) / 86400000)} dias`,
+      atrasado: false, href: `https://crm.rdstation.com/app/deals/${o.rd_id}`,
+    })),
+  ].slice(0, 3);
+
+  const minhasSemana = semana.linhas.filter((l) => l.agenteId === agente.id);
+  const minhasMes = mes.linhas.filter((l) => l.agenteId === agente.id && ["faturamento", "contratos"].includes(l.metrica));
+  const coletiva = mes.linhas.find((l) => l.agenteId === null && l.metrica === "faturamento");
+  const nStreak = Number(streak.data ?? 0);
+  const primeiroNome = agente.nome.split(" ")[0];
+
+  return (
+    <div className="space-y-5">
+      <header className="flex items-end justify-between">
+        <div>
+          <p className="text-sm text-suave">{new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Fortaleza" })}</p>
+          <h1 className="titulo text-3xl">Bora, {primeiroNome}!</h1>
+        </div>
+        <div className="text-right">
+          <p className="text-2xl font-bold leading-none">{nStreak > 0 ? `🔥 ${nStreak}` : "—"}</p>
+          <p className="text-xs text-suave">{nStreak === 1 ? "dia seguido" : "dias seguidos"}</p>
+        </div>
+      </header>
+
+      <section className="rounded-2xl bg-texto p-4 text-white">
+        <div className="flex items-center justify-between">
+          <h2 className="titulo text-lg text-marca">Suas 3 prioridades</h2>
+          <span className="text-xs text-white/60">{hojeQtd.count ?? 0} atividades hoje</span>
+        </div>
+        {prioridades.length === 0 ? (
+          <p className="mt-2 text-sm text-white/80">Nenhum follow-up vencendo e nenhuma oportunidade parada. Hora de prospectar! 🚀</p>
+        ) : (
+          <ol className="mt-2 space-y-2">
+            {prioridades.map((p, i) => {
+              const corpo = (
+                <>
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-marca text-xs font-bold text-texto">{i + 1}</span>
+                  <span className="min-w-0">
+                    <span className="block font-medium leading-snug">{p.texto}</span>
+                    <span className={`block text-xs ${p.atrasado ? "text-farol-amarelo" : "text-white/60"}`}>{p.detalhe}</span>
+                  </span>
+                </>
+              );
+              return (
+                <li key={i}>
+                  {p.href ? <a href={p.href} target="_blank" rel="noreferrer" className="flex gap-3">{corpo}</a> : <div className="flex gap-3">{corpo}</div>}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
+
+      <section className="rounded-2xl bg-superficie p-4 border border-borda">
+        <h2 className="titulo text-lg">Metas da semana</h2>
+        {minhasSemana.length === 0 ? (
+          <p className="mt-2 text-sm text-suave">Sem metas definidas para esta semana. A gestão define em <b>Metas</b>.</p>
+        ) : (
+          <div className="mt-3 space-y-4">{minhasSemana.map((m) => <BarraMeta key={m.metrica} m={m} />)}</div>
+        )}
+      </section>
+
+      {(minhasMes.length > 0 || coletiva) && (
+        <section className="rounded-2xl bg-superficie p-4 border border-borda">
+          <h2 className="titulo text-lg">Mês</h2>
+          <div className="mt-3 space-y-4">
+            {minhasMes.map((m) => <BarraMeta key={m.metrica} m={m} />)}
+            {coletiva && <BarraMeta m={{ ...coletiva, nome: "🧡 Meta coletiva Sancho" }} />}
+          </div>
+        </section>
+      )}
+
+      <p className="text-center text-xs text-suave">
+        Ligações, e-mails e reuniões concluídos no RD já contam aqui. Lance só o que o RD não registra. · <Link href="/pipeline" className="underline">ver pipeline</Link>
+      </p>
+
+      <Suspense>
+        <LancamentoRapido recentes={recentes} todos={(clientes.data ?? []) as { id: string; nome: string }[]} />
+      </Suspense>
+    </div>
+  );
 }

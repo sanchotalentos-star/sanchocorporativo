@@ -20,7 +20,9 @@ function Icone({ d }: { d: string }) {
 
 export function Navegacao({ gestor }: { gestor: boolean }) {
   const rota = usePathname();
-  const itens = gestor ? [{ href: "/painel", rotulo: "Painel", icone: "M4 20V10M10 20V4M16 20v-7M22 20H2" }, ...ITENS] : ITENS;
+  const itens = gestor
+    ? [{ href: "/painel", rotulo: "Painel", icone: "M4 20V10M10 20V4M16 20v-7M22 20H2" }, ...ITENS.slice(0, 3), { href: "/metas", rotulo: "Metas", icone: "" }, ITENS[3]]
+    : ITENS;
   const ativo = (h: string) => rota.startsWith(h);
 
   return (
@@ -41,10 +43,12 @@ export function Navegacao({ gestor }: { gestor: boolean }) {
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-20 bg-superficie border-t border-borda pb-[env(safe-area-inset-bottom)]">
         <div className="grid grid-cols-5 items-end h-16">
           {ITENS.slice(0, 2).map((i) => <ItemNav key={i.href} {...i} ativo={ativo(i.href)} />)}
-          <Link href="/hoje?lancar=1" aria-label="Lançar atividade" className="mx-auto -mt-6 h-14 w-14 rounded-full bg-marca text-texto grid place-items-center shadow-lg active:scale-95">
+          <Link href="/hoje?lancar=1" aria-label="Lançar atividade"
+            onClick={(e) => { if (rota.startsWith("/hoje")) { e.preventDefault(); window.dispatchEvent(new Event("abrir-lancamento")); } }}
+            className="mx-auto -mt-6 h-14 w-14 rounded-full bg-marca text-texto grid place-items-center shadow-lg active:scale-95">
             <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
           </Link>
-          {ITENS.slice(2).map((i) => <ItemNav key={i.href} {...i} ativo={ativo(i.href)} />)}
+          {(gestor ? [itens[0], ITENS[3]] : ITENS.slice(2)).map((i) => <ItemNav key={i.href} {...i} ativo={ativo(i.href)} />)}
         </div>
       </nav>
     </>

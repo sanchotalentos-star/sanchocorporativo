@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test src/**/*.test.ts",
+    "test": "tsx --test \"src/**/*.test.ts\"",
     "rd:inspecionar": "tsx scripts/rd-inspecionar.ts",
     "seed:talentos": "tsx scripts/gerar-seed-talentos.ts"
   },
@@ -26,6 +26,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "15.5.29",
+    "supabase": "^3.5.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5",

@@ -21,7 +21,11 @@ export async function middleware(req: NextRequest) {
   });
   const { data: { user } } = await sb.auth.getUser();
   const publica = PUBLICAS.some((p) => req.nextUrl.pathname.startsWith(p));
-  if (!user && !publica) return NextResponse.redirect(new URL("/login", req.url));
+  if (!user && !publica) {
+    const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+    const proto = req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "");
+    return NextResponse.redirect(host ? `${proto}://${host}/login` : new URL("/login", req.url));
+  }
   return res;
 }
 
