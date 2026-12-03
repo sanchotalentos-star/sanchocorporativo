@@ -1,18 +1,21 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [estado, setEstado] = useState<"livre" | "enviando" | "enviado" | "erro">("livre");
+  const [semAcesso, setSemAcesso] = useState(false);
+  useEffect(() => setSemAcesso(new URLSearchParams(window.location.search).has("sem_acesso")), []);
 
   async function entrar(e: React.FormEvent) {
     e.preventDefault();
     setEstado("enviando");
     const { error } = await supabaseNavegador().auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: `${location.origin}/auth/callback`, shouldCreateUser: false },
+      // cria a conta no 1º acesso; o acesso aos dados depende de estar cadastrado em `agentes`
+      options: { emailRedirectTo: `${location.origin}/auth/callback`, shouldCreateUser: true },
     });
     setEstado(error ? "erro" : "enviado");
   }
@@ -30,6 +33,9 @@ export default function Login() {
         <Logo className="h-12 w-auto text-white" />
         <p className="titulo mt-3 text-marca text-lg">Gestão comercial</p>
 
+        {semAcesso && estado === "livre" && (
+          <p className="mt-6 rounded-xl bg-white/10 p-3 text-sm">Seu e-mail ainda não está liberado. Peça acesso ao gestor.</p>
+        )}
         {estado === "enviado" ? (
           <p className="mt-10 rounded-xl bg-white/10 p-4">
             Enviamos um link de acesso para <b>{email}</b>. Abra o e-mail neste aparelho.
@@ -46,10 +52,14 @@ export default function Login() {
               {estado === "enviando" ? "Enviando…" : "Receber link de acesso"}
             </button>
             {estado === "erro" && <p className="text-sm text-farol-vermelho">Não foi possível enviar. Confira se o e-mail está cadastrado.</p>}
-            <div className="py-2 text-center text-xs text-white/50">ou</div>
-            <button type="button" onClick={google} className="w-full rounded-xl border border-white/30 py-3 font-medium">
-              Entrar com Google
-            </button>
+            {process.env.NEXT_PUBLIC_LOGIN_GOOGLE === "1" && (
+              <>
+                <div className="py-2 text-center text-xs text-white/50">ou</div>
+                <button type="button" onClick={google} className="w-full rounded-xl border border-white/30 py-3 font-medium">
+                  Entrar com Google
+                </button>
+              </>
+            )}
           </form>
         )}
       </div>
