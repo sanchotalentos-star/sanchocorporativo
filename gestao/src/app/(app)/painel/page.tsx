@@ -6,7 +6,7 @@ import { atingimento, brl, farol } from "@/lib/farol";
 import { carregarMetas } from "@/lib/metas";
 import { agenteAtual, supabaseServidor } from "@/lib/supabase/server";
 
-const ORIGEM: Record<string, string> = { ativo: "Venda ativa", inbound: "Inbound", indicacao: "Indicação", indefinida: "Não informada" };
+const ORIGEM: Record<string, string> = { ativo: "Venda ativa", inbound: "Passiva (cliente nos procurou)", indicacao: "Indicação (BV)", indefinida: "A classificar" };
 
 export default async function Painel() {
   const eu = (await agenteAtual())!;

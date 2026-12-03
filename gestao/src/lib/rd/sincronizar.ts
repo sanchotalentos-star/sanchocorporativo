@@ -33,15 +33,31 @@ async function emLotes<T>(itens: T[], fn: (lote: T[]) => PromiseLike<{ error: un
   }
 }
 
-export async function sincronizarRD(sb: SupabaseClient, disparo: "agendado" | "manual" = "agendado") {
+/** Impressão digital das regras de mapeamento (config + agentes + talentos/apelidos). */
+function hashRegras(...partes: unknown[]): number {
+  const txt = JSON.stringify(partes);
+  let h = 5381;
+  for (let i = 0; i < txt.length; i++) h = ((h << 5) + h + txt.charCodeAt(i)) | 0;
+  return h >>> 0;
+}
+
+export async function sincronizarRD(sb: SupabaseClient, disparo: "agendado" | "manual" = "agendado", opcoes: { completa?: boolean } = {}) {
   const { data: exec } = await sb.from("sync_execucoes").insert({ disparo }).select("id").single();
   const c: Contagens = {};
   try {
-    const { data: ultima } = await sb.from("sync_execucoes").select("iniciada_em")
-      .is("erro", null).not("finalizada_em", "is", null).order("iniciada_em", { ascending: false }).limit(1).maybeSingle();
-    const desde = ultima ? new Date(new Date(ultima.iniciada_em).getTime() - 86400000) : null;
-    const { data: conf } = await sb.from("configuracoes").select("valor").eq("chave", "mapeamento_rd").maybeSingle();
+    const [{ data: ultima }, { data: conf }, { data: agsRegra }, { data: talsRegra }] = await Promise.all([
+      sb.from("sync_execucoes").select("iniciada_em, contagens")
+        .is("erro", null).not("finalizada_em", "is", null).order("iniciada_em", { ascending: false }).limit(1).maybeSingle(),
+      sb.from("configuracoes").select("valor").eq("chave", "mapeamento_rd").maybeSingle(),
+      sb.from("agentes").select("rd_nome_agente, rd_user_id").order("rd_nome_agente"),
+      sb.from("talentos").select("nome, apelidos, ativo").order("nome"),
+    ]);
     const mapeamento = (conf?.valor ?? {}) as MapeamentoRD;
+    // Se as regras mudaram desde a última sincronização, reprocessa tudo (não só o que mudou no RD).
+    c.regras = hashRegras(mapeamento, agsRegra, talsRegra);
+    const regrasMudaram = (ultima?.contagens as Contagens | null)?.regras !== c.regras;
+    c.completa = opcoes.completa || regrasMudaram || !ultima ? 1 : 0;
+    const desde = !c.completa && ultima ? new Date(new Date(ultima.iniciada_em).getTime() - 86400000) : null;
 
     // 1. Usuários
     const usuarios: Obj[] = (await rdGet<Obj>("/users")).users ?? [];

@@ -71,6 +71,14 @@ test("serviço pelos produtos reais do catálogo", () => {
   assert.equal(servicoDeProdutos([{ name: "PH Santos" }], { servico_por_produto: { "ph santos": "publicidade" } }), "publicidade");
 });
 
+test("origem: regras de comissão da gestão (03/12/2026)", () => {
+  const m = { origem_por_fonte: { "cliente da base - fomos atras": "ativo" as const, "cliente da base - nos procurou": "inbound" as const } };
+  assert.equal(origemDeFonte("Cliente Ativo", m), "indefinida"); // pendente: não diz quem buscou o negócio
+  assert.equal(origemDeFonte("Cliente da base - fomos atrás", m), "ativo");
+  assert.equal(origemDeFonte("Cliente da base - nos procurou", m), "inbound");
+  assert.equal(origemDeFonte("Indicação por Parceiros", m), "indicacao"); // BV: comissão de venda ativa
+});
+
 test("origem: configuração vence a heurística", () => {
   assert.equal(origemDeFonte("Cliente Ativo", ctx.mapeamento), "inbound");
   assert.equal(origemDeFonte("Indicação do Agenciado", ctx.mapeamento), "indicacao");

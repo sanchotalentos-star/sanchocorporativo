@@ -10,7 +10,7 @@ type Op = {
 };
 type Etapa = { rd_id: string; nome: string; ordem: number | null; probabilidade: number | null; funil_rd_id: string };
 
-const ORIGEM: Record<string, string> = { ativo: "Ativo", inbound: "Inbound", indicacao: "Indicação", indefinida: "—" };
+const ORIGEM: Record<string, string> = { ativo: "Ativa", inbound: "Passiva", indicacao: "BV", indefinida: "A classificar" };
 
 export default async function Pipeline({ searchParams }: { searchParams: Promise<{ agente?: string; funil?: string }> }) {
   const sp = await searchParams;
