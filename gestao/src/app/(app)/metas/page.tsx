@@ -23,18 +23,25 @@ export default async function Metas({ searchParams }: { searchParams: Promise<{ 
 
   const sb = await supabaseServidor();
   const [{ data: agentes }, { data: metricas }, { data: metas }, hist, { data: fatMes }] = await Promise.all([
-    sb.from("agentes").select("id, nome, papel").eq("ativo", true).neq("papel", "leitura").order("nome"),
+    sb.from("agentes").select("id, nome, papel, rd_nome_agente, foco").eq("ativo", true).neq("papel", "leitura").order("nome"),
     sb.from("metricas").select("codigo, nome, unidade").order("ordem"),
     sb.from("metas").select("agente_id, metrica, valor_base, valor_desafio, valor_superacao").eq("periodo", periodo).eq("inicio", inicio),
     carregarRealizado(sb, somarDias(hoje, -90), hoje),
     sb.from("metas").select("agente_id, valor_base").eq("periodo", "mes").eq("metrica", "faturamento").eq("inicio", inicioMes(inicio)),
   ]);
+  // indicadores de cada papel (configuracoes.metricas_por_agente); sem configuração, usa a lista padrão
+  const { data: confMetricas } = await sb.from("configuracoes").select("valor").eq("chave", "metricas_por_agente").maybeSingle();
+  const porAgente = (confMetricas?.valor ?? {}) as Record<string, { semana?: string[]; mes?: string[] }>;
+  const metricasDe = (rdNome: string | null) => (rdNome && porAgente[rdNome]?.[periodo]) || codigos;
   const metaFat = new Map((fatMes ?? []).map((m) => [m.agente_id, Number(m.valor_base)]));
   const codigos = periodo === "semana" ? METRICAS_SEMANA : METRICAS_MES;
   const info = new Map((metricas ?? []).map((m) => [m.codigo, m]));
   const valor = (ag: string | null, met: string, nivel: "valor_base" | "valor_desafio" | "valor_superacao") =>
     metas?.find((m) => m.agente_id === ag && m.metrica === met)?.[nivel] ?? "";
-  const linhas = [...(agentes ?? []).map((a) => ({ id: a.id, nome: a.nome })), { id: "coletiva", nome: "🧡 Meta coletiva Sancho" }];
+  const linhas = [
+    ...(agentes ?? []).map((a) => ({ id: a.id, nome: a.nome, rdNome: a.rd_nome_agente as string | null, foco: a.foco as string | null })),
+    { id: "coletiva", nome: "🧡 Meta coletiva Sancho", rdNome: null, foco: null },
+  ];
   const fmtData = (s: string) => new Date(s + "T12:00:00Z").toLocaleDateString("pt-BR", periodo === "semana" ? { day: "2-digit", month: "2-digit" } : { month: "long", year: "numeric" });
 
   return (
@@ -67,12 +74,13 @@ export default async function Metas({ searchParams }: { searchParams: Promise<{ 
         {linhas.map((a) => (
           <fieldset key={a.id} className="rounded-2xl bg-superficie border border-borda p-4">
             <legend className="px-1 font-semibold">{a.nome}</legend>
+            {a.foco && <p className="-mt-1 mb-1 text-xs text-suave">{a.foco}</p>}
             {a.id !== "coletiva" && <Sugestao hist={hist.get(a.id)} metaMes={metaFat.get(a.id)} periodo={periodo} uteis={periodo === "semana" ? 5 : diasUteis(inicioMes(inicio), fimMes(inicio))} />}
             <div className="mt-2 overflow-x-auto">
               <table className="w-full text-sm">
                 <thead><tr className="text-left text-xs text-suave"><th className="py-1 pr-2 font-normal">Métrica</th><th className="font-normal">Base</th><th className="font-normal">Desafio</th><th className="font-normal">Superação</th></tr></thead>
                 <tbody>
-                  {(a.id === "coletiva" ? ["faturamento", "contratos"] : codigos).map((c) => (
+                  {(a.id === "coletiva" ? ["faturamento", "contratos"] : metricasDe(a.rdNome)).map((c) => (
                     <tr key={c}>
                       <td className="py-1 pr-2 whitespace-nowrap">{info.get(c)?.nome}{info.get(c)?.unidade === "moeda" && " (R$)"}</td>
                       {(["base", "desafio", "superacao"] as const).map((n) => (
