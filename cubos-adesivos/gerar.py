@@ -2,7 +2,8 @@
 Gerador de 30 artes em estilo "papel recortado em camadas" (paper-cut)
 para adesivos de cubos 40x40 cm.
 
-6 paletas x 5 artes. Cada arte usa uma forma e uma textura diferente.
+6 paletas x 5 artes, sem formas circulares: rasgos, cacos, origami, plissado,
+chevron, arlequim, blocos, folhagem, pinceladas, capim, cortina, tranças etc.
 
 Saída: JPEG 300 dpi, 4795 x 4795 px = 40,6 x 40,6 cm
 (40 x 40 cm + 3 mm de sangria em cada lado).
@@ -168,10 +169,10 @@ def tx_feltro(rng, forca=0.035):
     return (1 + forca * n).astype(np.float32)
 
 
-def tx_fibras(rng, vertical=False, forca=0.06):
+def tx_fibras(rng, vertical=False, forca=0.03):
     """Fibras alongadas (papel de linho)."""
     n = ruido(rng, 300, (1, 0.04)) * 0.7 + ruido(rng, 600, (1, 0.02)) * 0.3
-    if not vertical:
+    if vertical:
         n = n.T
     return (1 + forca * n).astype(np.float32)
 
@@ -197,10 +198,14 @@ class Tela:
         L = np.array(luz, np.float32)
         self.luz = L / np.linalg.norm(L)
 
-    def camada(self, d, cor, tex=None, sombra=1.0, curva=1.0, contorno_mm=6.0):
+    def camada(self, d, cor, tex=None, sombra=1.0, curva=1.0, contorno_mm=6.0,
+               base=None, rasgo=None):
         """
         d: distância assinada (unid. normalizadas), positivo = dentro.
         Pinta uma folha de papel com sombra projetada, borda iluminada e textura.
+        base: d da peça inteira quando 'd' é só um trecho dela (tranças):
+              o relevo vem da peça inteira e o corte não faz sombra sobre ela.
+        rasgo: largura (px, array S x S) da borda branca de papel rasgado.
         """
         px_full = d * S
         off = 0.008 * S * sombra
@@ -223,7 +228,11 @@ class Tela:
             sh = blur(shift(mp, -self.luz[0] * off, -self.luz[1] * off), sig)[ext:-ext, ext:-ext]
             sh2 = blur(mp, 0.003 * S)[ext:-ext, ext:-ext]
             escuro = 0.48 * sh * sombra + 0.22 * sh2 * sombra
+            if base is not None:
+                escuro = escuro * (1 - np.clip(base[sl] * S + 0.5, 0, 1))
             img *= (1 - np.clip(escuro, 0, 0.65) * (1 - m))[..., None]
+        if base is not None:
+            px = base[sl] * S
 
         c = hx(cor)
         w = 0.018 * S * curva
@@ -242,6 +251,11 @@ class Tela:
         elif tex is not None:
             tom = tom * tex[sl]
         cor_px = c[None, None, :] * tom[..., None]
+        if rasgo is not None:
+            rw = rasgo[sl]
+            k = np.clip(1 - dentro / np.maximum(rw, 1), 0, 1) ** 0.6
+            branco = np.array([0.985, 0.975, 0.955], np.float32) * (1 + 0.04 * e * lam)[..., None]
+            cor_px = cor_px * (1 - k[..., None]) + branco * k[..., None]
         self.img[sl] = img * (1 - m[..., None]) + cor_px * m[..., None]
 
     def textura(self, rng, forca=1.0):
@@ -273,278 +287,284 @@ def tex_de(lista, i):
 
 
 # ---------------------------------------------------------------- formas
+# Conjunto sem formas circulares: retas, rasgos, folhas, pinceladas, dobras.
+
+def ruido1d(rng, t, nos=300, amp=1.0):
+    """Ruído 1D (borda de papel rasgado) avaliado em t (0..1)."""
+    k = np.linspace(-0.3, 1.3, nos)
+    v = rng.standard_normal(nos).astype(np.float32)
+    return amp * np.interp(t, k, v).astype(np.float32)
+
+
+def rasgado(t, rng, cores, ang=0.0, n=None, inicio=0.1, fim=0.95, amp=0.05, tex=None):
+    """Tiras de papel rasgado à mão, com a borda branca da fibra exposta."""
+    u, v = rot(ang)
+    n = n or len(cores)
+    pos = np.linspace(inicio, fim, n)
+    base = Onda(rng, amp, fmin=0.4, fmax=1.6)
+    for i in range(n):
+        c = (pos[i] + base(u, 0.4 * i) * rng.uniform(0.6, 1.2) + Onda(rng, amp * 0.4, n=3)(u)
+             + ruido1d(rng, u, 160, 0.006) + ruido1d(rng, u, 900, 0.0022) + ruido1d(rng, u, 3000, 0.0008))
+        rw = (0.004 + 0.0035 * (0.5 + 0.5 * np.tanh(ruido1d(rng, u, 120)))) * S
+        t.camada(v - c, cores[i % len(cores)], tex=tex_de(tex, i), rasgo=rw, curva=0.25)
+
+
+def triangulo(a, b, c):
+    """Distância assinada (positivo dentro) de um triângulo."""
+    pts = [a, b, c]
+    area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    sgn = 1 if area > 0 else -1
+    d = None
+    for i in range(3):
+        p, q = pts[i], pts[(i + 1) % 3]
+        ex, ey = q[0] - p[0], q[1] - p[1]
+        L = math.hypot(ex, ey)
+        di = sgn * (ex * (yy - p[1]) - ey * (xx - p[0])) / L
+        d = di if d is None else np.minimum(d, di)
+    return d
+
+
+def estilhacos(t, rng, cores, n=12, tex=None, tam=(0.35, 0.9)):
+    """Triângulos grandes sobrepostos, como cacos de papel."""
+    for i in range(n):
+        cx, cy = rng.uniform(-0.1, 1.1, 2)
+        s = rng.uniform(*tam)
+        a0 = rng.uniform(0, 2 * math.pi)
+        angs = a0 + np.sort(rng.uniform(0, 2 * math.pi, 3))
+        angs = [a0, a0 + rng.uniform(1.6, 2.4), a0 + rng.uniform(3.8, 4.6)]
+        pts = [(cx + s * math.cos(a) * rng.uniform(0.5, 1), cy + s * math.sin(a) * rng.uniform(0.5, 1)) for a in angs]
+        t.camada(triangulo(*pts), cores[i % len(cores)], tex=tex_de(tex, i), curva=0.6)
+
+
+def facetas(t, rng, cores, n=None, tex=None, ang=0.0, inicio=0.05, fim=0.97, nos=(4, 8)):
+    """Origami / low-poly: camadas com bordas retas e quinas vivas."""
+    u, v = rot(ang)
+    n = n or len(cores)
+    pos = np.linspace(inicio, fim, n)
+    for i in range(n):
+        k = rng.integers(*nos)
+        xs = np.concatenate([[-0.5], np.sort(rng.uniform(-0.1, 1.1, k)), [1.5]])
+        ys = rng.uniform(-0.09, 0.09, k + 2)
+        c = pos[i] + np.interp(u, xs, ys).astype(np.float32)
+        t.camada(v - c, cores[i % len(cores)], tex=tex_de(tex, i), curva=0.4)
+
+
+def cortina(t, rng, cores, fileiras=3, tex=None):
+    """Faixas penduradas de cima, terminando em ponta, em fileiras."""
+    k = 0
+    for f in range(fileiras):
+        nb = rng.integers(5, 8)
+        xs = np.sort(rng.uniform(-0.05, 1.05, nb))
+        for b in range(nb):
+            w = rng.uniform(0.08, 0.17)
+            L = rng.uniform(0.95, 1.1) - f * rng.uniform(0.22, 0.30)
+            sway = Onda(rng, 0.02, n=2, fmin=0.5, fmax=1.5)
+            dx = xx - xs[b] - sway(yy) * yy
+            ponta = L - yy - 0.9 * np.abs(dx)
+            d = np.minimum(w / 2 - np.abs(dx), ponta)
+            t.camada(d, cores[k % len(cores)], tex=tex_de(tex, k))
+            k += 1
+
+
+def terracos(t, rng, cores, ang=0.0, n=None, inicio=0.08, fim=0.95, tex=None, degraus=6):
+    """Degraus em curva (terraços de plantio / escadaria)."""
+    u, v = rot(ang)
+    n = n or len(cores)
+    pos = np.linspace(inicio, fim, n)
+    xs = np.sort(rng.uniform(-0.05, 1.05, degraus))
+    hs = rng.uniform(0.03, 0.07, degraus) * rng.choice([-1, 1], degraus)
+    for i in range(n):
+        c = pos[i] - hs.sum() / 2
+        for x0, h in zip(xs + rng.uniform(-0.04, 0.04, degraus), hs):
+            c = c + h * (0.5 + 0.5 * np.tanh((u - x0) / 0.012))
+        c = c + Onda(rng, 0.012, n=2)(u)
+        t.camada(v - c, cores[i % len(cores)], tex=tex_de(tex, i), curva=0.7)
+
+
+def chevron(t, rng, cores, ang=0.0, n=14, amp=0.10, dentes=2.5, tex=None, inicio=-0.05, fim=1.05):
+    """Espinha de peixe: Vs paralelos bem marcados."""
+    u, v = rot(ang)
+    ph = rng.uniform(0, 1)
+    tri = np.sqrt((((u * dentes + ph) % 1) - 0.5) ** 2 + 0.0004) * 2
+    pos = np.linspace(inicio, fim, n)
+    for i in range(n):
+        c = pos[i] + amp * (tri - 0.5)
+        t.camada(v - c, cores[i % len(cores)], tex=tex_de(tex, i), curva=0.6)
+
+
+def folha_grande(t, rng, cx, cy, comp, larg, ang, cor, tex=None):
+    """Folha alongada com nervura central e laterais em relevo."""
+    a = math.radians(ang)
+    u = (xx - cx) * math.cos(a) + (yy - cy) * math.sin(a)
+    v = -(xx - cx) * math.sin(a) + (yy - cy) * math.cos(a)
+    curva_ = rng.uniform(-0.25, 0.25) * (u / comp) ** 2 * comp
+    v = v - curva_
+    tt = np.clip(u / comp, -1, 1)
+    w = larg * np.sqrt(np.clip(1 - tt * tt, 0, 1)) * (1 + 0.25 * tt) * np.clip(1 - tt, 0, 1) ** 0.3
+    d = np.minimum(w - np.abs(v), comp - np.abs(u))
+    nerv = np.exp(-(v / (0.0018)) ** 2) * (np.abs(tt) < 0.95)
+    lat = (((u + np.abs(v) * 1.3) / (comp * 0.16)) % 1)
+    lat = np.exp(-((lat - 0.5) / 0.04) ** 2) * (np.abs(v) < w * 0.85)
+    veio = 1 - 0.13 * nerv - 0.06 * lat
+    if tex is not None:
+        veio = veio * tex
+    t.camada(d, cor, tex=veio.astype(np.float32), curva=0.6)
+
+
+def folhagem(t, rng, cores, qtd=16, tex=None, tam=(0.20, 0.36)):
+    """Folhas grandes sobrepostas cobrindo o quadro."""
+    for k in range(qtd):
+        comp = rng.uniform(*tam)
+        folha_grande(t, rng, rng.uniform(-0.05, 1.05), rng.uniform(-0.05, 1.05), comp,
+                     comp * rng.uniform(0.28, 0.42), rng.uniform(0, 360), cores[k % len(cores)], tex=tex)
+
+
+def pinceladas(t, rng, cores, qtd=10, ang=-20, tex=None, larg=(0.07, 0.16), dispersao=40):
+    """Pinceladas largas em papel, com pontas afinando e estrias."""
+    for k in range(qtd):
+        a = ang + rng.uniform(-dispersao, dispersao)
+        u, v = rot(a, *rng.uniform(0.0, 1.0, 2))
+        u0, u1 = rng.uniform(-0.3, 0.2), rng.uniform(0.7, 1.3)
+        c = 0.5 + Onda(rng, 0.06, n=2, fmin=0.3, fmax=1.0)(u)
+        tt = (u - u0) / (u1 - u0)
+        tc = np.clip(tt, 0, 1)
+        fora = np.abs(tt - tc) * (u1 - u0)
+        w0 = rng.uniform(*larg)
+        w = w0 / 2 * np.sin(math.pi * tc) ** 0.45 * (1 + 0.15 * np.sin(2 * math.pi * tc * rng.uniform(1, 3)))
+        d = w - np.abs(v - c) - fora
+        estria = 1 + 0.05 * np.sin(2 * math.pi * (v - c) / (2.2 * MM) + ruido1d(rng, u, 50, 1.5)) \
+            * (0.5 + 0.5 * np.sin(2 * math.pi * (v - c) / (9 * MM)))
+        if tex is not None:
+            estria = estria * tex
+        t.camada(d, cores[k % len(cores)], tex=estria.astype(np.float32))
+
+
+def plissado(t, rng, cores, ang=0.0, n=20, amp=0.08, tex=None, inicio=-0.03, fim=1.03):
+    """Papel sanfonado: dobras paralelas com luz e sombra em cada vinco."""
+    u, v = rot(ang)
+    base = Onda(rng, amp, fmin=0.3, fmax=1.2)
+    pos = np.linspace(inicio, fim, n)
+    passo = (fim - inicio) / n
+    for i in range(n):
+        c = pos[i] + base(u, 0.08 * i) + Onda(rng, amp * 0.15, n=2)(u)
+        dentro = np.clip((v - c) / (passo * 1.4), 0, 1)
+        grad = (1.06 - 0.26 * dentro ** 0.8).astype(np.float32)
+        if tex is not None:
+            grad = grad * tex
+        t.camada(v - c, cores[i % len(cores)], tex=grad, curva=0.4, sombra=0.8)
+
+
+def losangos(t, rng, cores, linhas=10, por_linha=4, tex=None, onda=0.0):
+    """Arlequim: losangos sobrepostos, fileira por fileira."""
+    sp = 1 / por_linha
+    ys = np.linspace(-0.08, 1.08, linhas)
+    alto = (ys[1] - ys[0]) * 1.25
+    o = Onda(rng, onda, n=2, fmin=0.5, fmax=1.2) if onda else (lambda z: 0)
+    k = 0
+    for j, y0 in enumerate(ys):
+        off = (j % 2) * sp / 2
+        xw = xx + o(yy)
+        q = (xw - off) / sp
+        idx = np.floor(q)
+        dx = (q - idx - 0.5) * sp
+        d = sp * 0.5 - (np.abs(dx) + np.abs(yy - y0) * (sp * 0.5) / alto)
+        for par in (0, 1):
+            dm = np.where((idx % 2) == par, d, -1.0)
+            t.camada(dm, cores[k % len(cores)], tex=tex_de(tex, k), curva=0.5)
+            k += 1
+
+
+def caixa(cx, cy, w, h, r, ang):
+    u, v = rot(ang, cx, cy)
+    qx = np.abs(u - 0.5) - (w / 2 - r)
+    qy = np.abs(v - 0.5) - (h / 2 - r)
+    fora = np.sqrt(np.maximum(qx, 0) ** 2 + np.maximum(qy, 0) ** 2) + np.minimum(np.maximum(qx, qy), 0)
+    return r - fora
+
+
+def blocos(t, rng, cores, qtd=14, tex=None, giro=12):
+    """Colagem de retângulos e barras de cantos arredondados."""
+    itens = []
+    for _ in range(qtd):
+        if rng.uniform() < 0.35:  # barra comprida
+            w, h = rng.uniform(0.6, 1.2), rng.uniform(0.06, 0.12)
+        else:
+            w, h = rng.uniform(0.18, 0.55), rng.uniform(0.18, 0.55)
+        if rng.uniform() < 0.5:
+            w, h = h, w
+        itens.append((rng.uniform(0, 1), rng.uniform(0, 1), w, h))
+    itens.sort(key=lambda b: -b[2] * b[3])
+    for k, (cx, cy, w, h) in enumerate(itens):
+        r = min(w, h) * rng.uniform(0.08, 0.3)
+        d = caixa(cx, cy, w, h, r, rng.uniform(-giro, giro))
+        t.camada(d, cores[k % len(cores)], tex=tex_de(tex, k), curva=0.6)
+
+
+def laminas(t, rng, cores, qtd=26, tex=None, altura=(0.25, 0.85), larg=(0.04, 0.08), vento=0.0):
+    """Lâminas de capim/folhas longas brotando da base, curvadas."""
+    alts = np.sort(rng.uniform(*altura, qtd))[::-1]  # mais altas atrás
+    for k in range(qtd):
+        x0 = rng.uniform(-0.05, 1.05)
+        h = alts[k]
+        ytip = 1.02 - h
+        dobra = (rng.uniform(-0.25, 0.25) + vento) * h
+        s = np.clip((1.02 - yy) / h, 0, 1)  # 0 na base, 1 na ponta
+        xc = x0 + dobra * s ** 2
+        w = rng.uniform(*larg) / 2 * (1 - s) ** 0.75
+        fora = np.clip(ytip - yy, 0, None)
+        d = w - np.abs(xx - xc) - fora
+        nerv = (1 - 0.10 * np.exp(-((xx - xc) / 0.0015) ** 2)).astype(np.float32)
+        if tex is not None:
+            nerv = nerv * tex
+        t.camada(d, cores[k % len(cores)], tex=nerv, curva=0.5, sombra=0.9)
+
+
+def cachoeira(t, rng, cores, n=None, tex=None, amp=0.12):
+    """Faixas verticais caindo, como água em cascata."""
+    n = n or len(cores)
+    ondas(t, rng, cores, ang=90 + rng.uniform(-12, 12), amp=amp, n=n, var=0.45, fmin=0.6, fmax=1.6,
+          inicio=0.0, fim=1.0, tex=tex)
+
+
 def ondas(t, rng, cores, ang=0.0, de_cima=True, amp=0.06, n=None, var=0.35,
-          inicio=0.12, fim=0.92, tex=None, fmin=0.3, fmax=1.5, perfil="seno"):
-    """Camadas onduladas paralelas. perfil: 'seno', 'zigue' (pontas), 'chama'."""
+          inicio=0.12, fim=0.92, tex=None, fmin=0.3, fmax=1.5):
     u, v = rot(ang)
     n = n or len(cores)
     base = Onda(rng, amp, fmin=fmin, fmax=fmax)
     pos = np.linspace(inicio, fim, n) + rng.uniform(-0.02, 0.02, n)
     if not de_cima:
         pos = pos[::-1]
-    f0 = rng.uniform(2.5, 4.5)
     for i in range(n):
-        own = Onda(rng, amp * var, n=3, fmin=0.4, fmax=1.8)
-        c = pos[i] + base(u, 0.25 * i) * rng.uniform(0.75, 1.15) + own(u)
-        if perfil == "zigue":
-            ph = rng.uniform(0, 1)
-            tri = np.abs(((u * f0 + ph) % 1) - 0.5) * 2  # 0..1 triangular
-            c = c + amp * 1.4 * (tri - 0.5) * (1 if de_cima else -1)
+        c = pos[i] + base(u, 0.25 * i) * rng.uniform(0.75, 1.15) + Onda(rng, amp * var, n=3, fmin=0.4, fmax=1.8)(u)
         d = (v - c) if de_cima else (c - v)
         t.camada(d, cores[i % len(cores)], tex=tex_de(tex, i))
 
 
-def chamas(t, rng, cores, n=None, tex=None, altura=(0.15, 0.85), pontas=(4, 8), amp=0.22):
-    """Línguas de fogo / capim alto subindo da base."""
-    n = n or len(cores)
-    pos = np.linspace(altura[0], altura[1], n)
-    for i in range(n):
-        f = rng.uniform(*pontas)
-        p = rng.uniform(0, 1)
-        sway = Onda(rng, 0.035, n=2, fmin=1.0, fmax=2.5)
-        x = xx + sway(yy) * (1 - yy)
-        lingua = np.abs(np.sin(math.pi * (f * x + p)))  # 0 nas pontas
-        a = amp * rng.uniform(0.7, 1.2)
-        topo = pos[i] + a * lingua ** 0.7 - a * 0.5 + Onda(rng, 0.03, n=2)(x)
-        t.camada(yy - topo, cores[i % len(cores)], tex=tex_de(tex, i))
+def op_art(t, rng, cores, ang=0.0, n=24, amp=0.14, tex=None):
+    """Listras finas e muito onduladas, alto contraste."""
+    ondas(t, rng, cores, ang=ang, amp=amp, n=n, var=0.15, fmin=0.6, fmax=1.4,
+          inicio=-0.1, fim=1.1, tex=tex)
 
 
-def montanhas(t, rng, cores, n=None, tex=None, inicio=0.25, fim=0.92):
-    """Cordilheira de picos pontudos, camada sobre camada."""
-    n = n or len(cores)
-    pos = np.linspace(inicio, fim, n)
-    for i in range(n):
-        picos = rng.integers(2, 5)
-        alt = 0
-        for k in range(picos):
-            px_ = rng.uniform(-0.1, 1.1)
-            larg = rng.uniform(0.18, 0.4)
-            h = rng.uniform(0.10, 0.25)
-            alt = np.maximum(alt, h * np.clip(1 - np.abs(xx - px_) / larg, 0, 1) ** rng.uniform(1.0, 1.4))
-        topo = pos[i] - alt + Onda(rng, 0.008, n=3, fmin=3, fmax=8)(xx)
-        t.camada(yy - topo, cores[i % len(cores)], tex=tex_de(tex, i))
-
-
-def fitas(t, rng, cores, ang=0.0, n=9, amp=0.07, larg=(0.05, 0.11), seda=False,
-          tex=None, fmin=0.5, fmax=1.6, aleatorio=False):
-    """Fitas sinuosas empilhadas."""
+def tranca(t, rng, cores, ang=0.0, faixas=3, tex=None, cruzes=3.0, larg=0.075):
+    """Fitas trançadas: passam por cima e por baixo alternadamente."""
     u, v = rot(ang)
-    base = Onda(rng, amp, fmin=fmin, fmax=fmax)
-    centros = np.sort(rng.uniform(-0.05, 1.05, n))
-    for i in range(n):
-        own = Onda(rng, amp * 0.3, n=2, fmin=0.4, fmax=1.4)
-        c = centros[i] + base(u, 0.15 * i) + own(u)
-        w = rng.uniform(*larg) * (1 + 0.25 * np.sin(2 * math.pi * rng.uniform(0.3, 1.2) * u + i))
-        d = w / 2 - np.abs(v - c)
-        cor = cores[rng.integers(len(cores))] if (seda or aleatorio) else cores[i % len(cores)]
-        t.camada(d, cor, tex=tex_de(tex, i), curva=3.5 if seda else 1.0)
-        if seda:
-            m = np.clip(d * S + 0.5, 0, 1)
-            s = np.sin(np.clip((v - c) / (w / 2 + 1e-6), -1, 1) * math.pi / 2)
-            t.img *= (1 + m * (0.10 * s - 0.04 * (1 - np.abs(s))))[..., None]
-
-
-def moldura(t, rng, cores, cx=0.5, cy=0.5, n=None, rmin=0.16, rmax=0.75, esc=(1.25, 0.85), tex=None):
-    """Portal: recorte central em camadas."""
-    n = n or len(cores)
-    r, th = polar(cx, cy, esc)
-    raios = np.linspace(rmin, rmax, n)
-    for i in range(n):
-        R = raios[i] + Onda(rng, 0.035 + 0.02 * i / n, n=4, fmin=1, fmax=3).fechada(th)
-        t.camada(r - R, cores[i % len(cores)], tex=tex_de(tex, i))
-
-
-def picos(t, rng, cores, centros, n=None, rmax=0.8, rmin=0.06, tex=None):
-    """Topografia com vários picos (curvas de nível que se fundem)."""
-    n = n or len(cores)
-    pol = [polar(cx, cy, e) for cx, cy, e in centros]
-    ondas_ = [[Onda(rng, 1, n=4, fmin=1, fmax=4) for _ in range(n)] for _ in centros]
-    raios = np.linspace(rmax, rmin, n)
-    for i in range(n):
-        d = None
-        for j, (r, th) in enumerate(pol):
-            esc_r = raios[i] * (1 - 0.25 * j)
-            R = esc_r + (0.04 * esc_r / rmax + 0.01) * ondas_[j][i].fechada(th)
-            dj = R - r
-            d = dj if d is None else np.maximum(d, dj)
-        t.camada(d, cores[i % len(cores)], tex=tex_de(tex, i))
-
-
-def espiral(t, rng, cores, cx=0.5, cy=0.5, bracos=3, torcao=2.2, n=None, tex=None, miolo=None):
-    """Redemoinho: braços em espiral empilhados."""
-    n = n or len(cores)
-    r, th = polar(cx, cy)
-    f = th + torcao * np.log(r + 0.02)
-    slant = math.sqrt(1 + torcao * torcao)
-    for i in range(n):
-        larg = math.pi / bracos * (0.95 - 0.75 * i / max(n - 1, 1))
-        fase = i * 0.32
-        ang = np.abs(wrap(bracos * (f - fase))) / bracos
-        borda = Onda(rng, 0.015, n=2, fmin=1, fmax=3)(r)
-        d = (larg - ang) * r / slant + borda
-        t.camada(d, cores[i % len(cores)], tex=tex_de(tex, i))
-    miolo = miolo or cores[-1]
-    rr = rng.uniform(0.05, 0.08)
-    t.camada(rr - r, miolo, tex=tex_de(tex, n))
-    t.camada(rr * 0.5 - r, cores[0], tex=tex_de(tex, n + 1))
-
-
-def bolhas(t, rng, cores, qtd=8, aneis=4, rmin=0.08, rmax=0.30, tex=None):
-    """Círculos sobrepostos, cada um com anéis concêntricos."""
-    bs = []
-    g = math.ceil(math.sqrt(qtd))
-    cel = rng.permutation(g * g)[:qtd]
-    for c in cel:  # grade com variação: espalha pelo quadro todo
-        gx, gy = c % g, c // g
-        bs.append(((gx + rng.uniform(0.15, 0.85)) / g * 1.1 - 0.05,
-                   (gy + rng.uniform(0.15, 0.85)) / g * 1.1 - 0.05, rng.uniform(rmin, rmax)))
-    bs.sort(key=lambda b: -b[2])
+    centros = np.linspace(0.5 / faixas, 1 - 0.5 / faixas, faixas)
+    A = 0.5 / faixas * 0.75
     k = 0
-    for cx, cy, R in bs:
-        r, th = polar(cx, cy)
-        o = Onda(rng, 0.012, n=3, fmin=2, fmax=5)
-        for a in range(aneis):
-            Ra = R * (1 - a / aneis * 0.85)
-            t.camada(Ra + o.fechada(th) * Ra / R - r, cores[k % len(cores)], tex=tex_de(tex, k),
-                     sombra=0.9)
-            k += 1
-
-
-def arcos(t, rng, cores, grupos, tex=None, larg=0.045):
-    """Arcos concêntricos (arco-íris) partindo de bordas."""
-    k = 0
-    for cx, cy, R0, nan in grupos:
-        r, th = polar(cx, cy)
-        for a in range(nan):
-            R = R0 - a * larg * rng.uniform(0.8, 1.3)
-            if R <= 0.01:
-                break
-            t.camada(R - r, cores[k % len(cores)], tex=tex_de(tex, k))
-            k += 1
-
-
-def leque(t, rng, cores, cx=0.0, cy=1.0, n=None, a0=-90, a1=0, tex=None):
-    """Leque de pétalas/raios abrindo de um canto."""
-    n = n or len(cores)
-    r, th = polar(cx, cy)
-    th = np.degrees(th)
-    lims = np.linspace(a0, a1, n + 1)[:-1]
-    for i in range(n):
-        borda = Onda(rng, 3.5, n=3, fmin=1.0, fmax=3)(r)  # graus
-        d = np.radians(th - (lims[i] + borda)) * r
-        if a0 > a1:
-            d = -d
-        t.camada(d, cores[i % len(cores)], tex=tex_de(tex, i))
-
-
-def escamas(t, rng, cores, linhas=7, por_linha=4.5, tex=None, onda=0.02):
-    """Escamas / telhas em arco, fileira sobre fileira."""
-    sp = 1 / por_linha
-    R = sp * 0.62
-    ys = np.linspace(-0.05, 1.05, linhas)
-    o = Onda(rng, onda, n=2, fmin=0.5, fmax=1.5)
-    for j, y0 in enumerate(ys):
-        off = (j % 2) * sp / 2
-        xw = xx + o(yy)
-        dx = ((xw - off) % sp) - sp / 2
-        dist = np.sqrt(dx * dx + (yy - y0) ** 2)
-        d = np.maximum(yy - y0, R - dist)
-        t.camada(d, cores[j % len(cores)], tex=tex_de(tex, j), sombra=1.1)
-
-
-def seixos(t, rng, cores, qtd=9, tex=None, aneis=3):
-    """Pedras empilhadas soltas pela superfície."""
-    k = 0
-    tent = 0
-    pts = []
-    while len(pts) < qtd and tent < 500:
-        tent += 1
-        cx, cy, R = rng.uniform(0.0, 1.0), rng.uniform(0.0, 1.0), rng.uniform(0.09, 0.19)
-        if all(math.hypot(cx - a, cy - b) > (R + c) * 0.85 for a, b, c in pts):
-            pts.append((cx, cy, R))
-    for cx, cy, R in pts:
-        e = rng.uniform(0.75, 1.3)
-        ang = rng.uniform(0, 180)
-        u, v = rot(ang, cx, cy)
-        r = np.sqrt(((u - 0.5) / e) ** 2 + ((v - 0.5) * e) ** 2)
-        th = np.arctan2(v - 0.5, u - 0.5)
-        o = Onda(rng, 0.10, n=3, fmin=1, fmax=3)
-        for a in range(aneis):
-            Ra = R * (1 - 0.28 * a)
-            dx_ = 0.012 * a
-            ra = np.sqrt(((u - 0.5 + dx_) / e) ** 2 + ((v - 0.5 + dx_) * e) ** 2)
-            t.camada(Ra * (1 + o.fechada(th)) - ra, cores[k % len(cores)], tex=tex_de(tex, k), sombra=1.2)
-            k += 1
-
-
-def canyon(t, rng, cores, ang=0.0, n=None, tex=None, wmin=0.03, wmax=0.42):
-    """Fenda/rio: camadas se abrindo dos dois lados de um caminho central."""
-    n = n or len(cores)
-    u, v = rot(ang)
-    centro = 0.5 + Onda(rng, 0.10, n=3, fmin=0.4, fmax=1.3)(u)
-    ws = np.linspace(wmin, wmax, n)
-    for i in range(n):
-        o1 = Onda(rng, 0.03, n=3, fmin=0.6, fmax=2.5)
-        o2 = Onda(rng, 0.03, n=3, fmin=0.6, fmax=2.5)
-        sup = centro - ws[i] + o1(u)
-        inf = centro + ws[i] + o2(u)
-        d = np.maximum(sup - v, v - inf)
-        t.camada(d, cores[i % len(cores)], tex=tex_de(tex, i))
-
-
-def flor(t, rng, cores, cx=0.5, cy=0.5, n=None, rmax=0.75, rmin=0.08, tex=None):
-    """Mandala de pétalas em camadas."""
-    n = n or len(cores)
-    r, th = polar(cx, cy)
-    raios = np.linspace(rmax, rmin, n)
-    for i in range(n):
-        pet = int(rng.choice([5, 6, 7, 8, 9, 10, 12]))
-        rot_ = rng.uniform(0, 2 * math.pi)
-        forma = np.abs(np.cos(pet * (th + rot_) / 2)) ** rng.uniform(0.5, 1.5)
-        R = raios[i] * (0.72 + 0.28 * forma)
-        t.camada(R - r, cores[i % len(cores)], tex=tex_de(tex, i))
-
-
-def ondulacao(t, rng, cores, cx, cy, n=12, rmax=1.5, rmin=0.1, tex=None, distorcao=0.05):
-    """Ondulação de gota d'água vinda de fora do quadro."""
-    r, th = polar(cx, cy)
-    o = Onda(rng, distorcao, n=3, fmin=2, fmax=6)
-    rr = r + o.fechada(th) + Onda(rng, distorcao * 0.6, n=2, fmin=1, fmax=3)(r)
-    raios = np.linspace(rmax, rmin, n)
-    for i in range(n):
-        t.camada(raios[i] - rr, cores[i % len(cores)], tex=tex_de(tex, i))
-
-
-def circulo(t, cx, cy, r, cor, tex=None):
-    rr, _ = polar(cx, cy)
-    t.camada(r - rr, cor, sombra=0.8, tex=tex)
-
-
-def folha(t, cx, cy, comp, larg, ang, cor, tex=None):
-    a = math.radians(ang)
-    u = (xx - cx) * math.cos(a) + (yy - cy) * math.sin(a)
-    v = -(xx - cx) * math.sin(a) + (yy - cy) * math.cos(a)
-    tt = np.clip(u / comp, -1, 1)
-    w = larg * np.sqrt(np.clip(1 - tt * tt, 0, 1)) * (1 - 0.35 * tt)
-    d = np.minimum(w - np.abs(v), comp - np.abs(u))
-    t.camada(d, cor, sombra=0.7, curva=0.5, tex=tex)
-
-
-def paisagem(t, rng, cores, sol, tex=None, folhas=None):
-    """Colinas em camadas com sol e folhas."""
-    sx, sy = rng.uniform(0.25, 0.75), rng.uniform(0.14, 0.24)
-    circulo(t, sx, sy, 0.085, sol, tex=CONTORNO)
-    folhas = folhas or cores[:4]
-    for k in range(rng.integers(4, 7)):
-        fx = rng.uniform(0.06, 0.94)
-        if abs(fx - sx) < 0.15:
-            fx = (fx + 0.35) % 0.9 + 0.05
-        folha(t, fx, rng.uniform(0.12, 0.40), rng.uniform(0.04, 0.07),
-              rng.uniform(0.02, 0.03), rng.uniform(-115, -65), folhas[rng.integers(len(folhas))])
-    pos = np.linspace(0.40, 0.95, len(cores))
-    for i, c in enumerate(cores):
-        o = Onda(rng, 0.07, n=3, fmin=0.6, fmax=2.0)
-        t.camada(yy - (pos[i] + o(xx)), c, tex=tex_de(tex, i))
+    for c0 in centros:
+        ph = rng.uniform(0, 2 * math.pi)
+        s = np.sin(2 * math.pi * cruzes * u + ph)
+        wob = Onda(rng, 0.01, n=2)(u)
+        dA = larg / 2 - np.abs(v - (c0 + A * s + wob))
+        dB = larg / 2 - np.abs(v - (c0 - A * s + wob))
+        cA, cB = cores[k % len(cores)], cores[(k + 1) % len(cores)]
+        # cruzamento j: fase = (2*pi*cruzes*u + ph)/pi
+        j = np.floor((2 * math.pi * cruzes * u + ph) / math.pi + 0.5)
+        t.camada(dA, cA, tex=tex_de(tex, k))
+        t.camada(dB, cB, tex=tex_de(tex, k + 1))
+        t.camada(np.where(j % 2 == 0, dA, -1.0), cA, tex=tex_de(tex, k), base=dA)
+        k += 2
 
 
 # ---------------------------------------------------------------- 30 artes
@@ -558,208 +578,192 @@ def reg(nome):
     return deco
 
 
-# ===== Coleção 1 — OCEANO (teal + ocre)
-@reg("01_oceano_mare_alta")
+# ===== OCEANO
+@reg("01_oceano_papel_rasgado")
 def _(rng):
     t = Tela("#e9e4d6")
-    ondas(t, rng, P("oceano", "claro"), ang=-12, amp=0.13, fmin=0.5, fmax=1.3, var=0.25,
-          inicio=0.04, fim=0.96, tex=CONTORNO)
+    rasgado(t, rng, P("oceano", "claro"), ang=-6, inicio=0.06, fim=0.95, tex=tx_fibras(rng, forca=0.025))
     return t
 
-@reg("02_oceano_redemoinho")
+@reg("02_oceano_estilhacos")
 def _(rng):
     t = Tela("#173440")
-    espiral(t, rng, P("oceano", "alterna")[:8], cx=0.42, cy=0.55, bracos=3, torcao=2.4,
-            tex=tx_canelado(30, 4.5), miolo="#e8c27e")
+    estilhacos(t, rng, P("oceano", "alterna"), n=13, tex=tx_canelado(60, 4))
     return t
 
-@reg("03_oceano_bolhas")
+@reg("03_oceano_plissado")
 def _(rng):
     t = Tela("#21414d")
-    bolhas(t, rng, P("oceano", "alterna"), qtd=7, aneis=4, rmin=0.10, rmax=0.32, tex=tx_pontos(5))
+    plissado(t, rng, P("oceano", "alterna")[:4] * 6, ang=-25, n=22, amp=0.10)
     return t
 
 @reg("04_oceano_algas")
 def _(rng):
     t = Tela("#e9d7a8")
-    chamas(t, rng, P("oceano", "claro")[2:], tex=tx_fibras(rng, vertical=True), altura=(0.05, 0.75),
-           pontas=(2.5, 5), amp=0.30)
+    laminas(t, rng, P("oceano", "escuro")[:7], qtd=30, altura=(0.35, 0.95), larg=(0.05, 0.10), vento=0.15)
     return t
 
-@reg("05_oceano_escamas")
+@reg("05_oceano_tranca")
 def _(rng):
-    t = Tela("#173440")
-    escamas(t, rng, P("oceano", "escuro"), linhas=9, por_linha=4, tex=tx_feltro(rng), onda=0.03)
+    t = Tela("#e9e4d6")
+    tranca(t, rng, ["#21414d", "#e8c27e", "#466c76", "#d99a55", "#9cb9b4", "#2e5562"], ang=-15, faixas=4,
+           tex=tx_tecido(2.5), larg=0.09)
     return t
 
-# ===== Coleção 2 — TERRACOTA
-@reg("06_terracota_arco_iris")
-def _(rng):
-    t = Tela("#f8eee2")
-    arcos(t, rng, P("terracota", "escuro")[:8],
-          [(0.0, 1.0, 0.95, 9), (1.0, 0.05, 0.55, 6)], tex=tx_canelado(90, 3.5), larg=0.07)
-    return t
-
-@reg("07_terracota_cordilheira")
-def _(rng):
-    t = Tela("#f3dfc8")
-    montanhas(t, rng, P("terracota", "claro")[1:], tex=tx_fibras(rng), inicio=0.30, fim=1.0)
-    circulo(t, 0.72, 0.18, 0.08, "#b25e3f", tex=CONTORNO)
-    return t
-
-@reg("08_terracota_leque")
+# ===== TERRACOTA
+@reg("06_terracota_chevron")
 def _(rng):
     t = Tela("#f8eee2")
-    leque(t, rng, P("terracota", "alterna"), cx=1.05, cy=1.05, a0=-185, a1=-80, tex=CONTORNO)
+    chevron(t, rng, P("terracota", "alterna"), ang=0, n=13, amp=0.16, dentes=2, tex=tx_canelado(0, 3))
     return t
 
-@reg("09_terracota_pedras")
-def _(rng):
-    t = Tela("#e9c3a2")
-    seixos(t, rng, P("terracota", "alterna")[:8], qtd=9, aneis=3, tex=tx_feltro(rng, 0.05))
-    return t
-
-@reg("10_terracota_trama")
+@reg("07_terracota_blocos")
 def _(rng):
     t = Tela("#f3dfc8")
-    fitas(t, rng, P("terracota", "escuro")[:7], ang=35, n=7, amp=0.09, larg=(0.06, 0.10),
-          tex=tx_tecido(3))
-    fitas(t, rng, P("terracota", "alterna"), ang=-50, n=7, amp=0.12, larg=(0.05, 0.09),
-          tex=tx_tecido(3), aleatorio=True)
+    blocos(t, rng, P("terracota", "alterna"), qtd=15, tex=tx_feltro(rng))
     return t
 
-# ===== Coleção 3 — OLIVA e AREIA
-@reg("11_oliva_desfiladeiro")
+@reg("08_terracota_pinceladas")
+def _(rng):
+    t = Tela("#f8eee2")
+    pinceladas(t, rng, P("terracota", "escuro")[:8], qtd=12, ang=-25, dispersao=25)
+    return t
+
+@reg("09_terracota_cascata")
+def _(rng):
+    t = Tela("#f8eee2")
+    cachoeira(t, rng, P("terracota", "alterna"), tex=CONTORNO, amp=0.13)
+    return t
+
+@reg("10_terracota_arlequim")
+def _(rng):
+    t = Tela("#4a2e25")
+    losangos(t, rng, P("terracota", "alterna"), linhas=10, por_linha=4, tex=tx_pontos(4.5))
+    return t
+
+# ===== OLIVA
+@reg("11_oliva_folhagem")
+def _(rng):
+    t = Tela("#55582c")
+    folhagem(t, rng, P("oliva", "alterna"), qtd=18)
+    return t
+
+@reg("12_oliva_terracos")
 def _(rng):
     t = Tela("#f6ecd6")
-    canyon(t, rng, P("oliva", "claro"), ang=-30, tex=tx_fibras(rng), wmin=0.02, wmax=0.55)
+    terracos(t, rng, P("oliva", "claro"), ang=-10, degraus=7, tex=tx_fibras(rng))
     return t
 
-@reg("12_oliva_mandala")
-def _(rng):
-    t = Tela("#55582c")
-    flor(t, rng, P("oliva", "alterna"), rmax=0.78, rmin=0.07, tex=CONTORNO)
-    return t
-
-@reg("13_oliva_dois_picos")
-def _(rng):
-    t = Tela("#55582c")
-    picos(t, rng, P("oliva", "escuro")[1:], [(0.30, 0.35, (1.2, 0.9)), (0.72, 0.70, (1.0, 1.1))],
-          rmax=0.75, tex=tx_canelado(-20, 4))
-    return t
-
-@reg("14_oliva_zigue_zague")
+@reg("13_oliva_op_art")
 def _(rng):
     t = Tela("#f6ecd6")
-    ondas(t, rng, P("oliva", "alterna"), ang=-8, amp=0.07, perfil="zigue", inicio=0.06, fim=0.96,
-          tex=tx_pontos(4.5, forca=0.08))
+    op_art(t, rng, ["#55582c", "#eedfbf", "#808346", "#f6ecd6", "#9a9a5e", "#e3cfa6"], ang=20, n=22)
     return t
 
-@reg("15_oliva_gota")
+@reg("14_oliva_cortina")
 def _(rng):
-    t = Tela("#55582c")
-    ondulacao(t, rng, P("oliva", "escuro") + P("oliva", "claro")[1:5], cx=-0.15, cy=1.15, n=13,
-              rmax=1.65, rmin=0.15, tex=tx_feltro(rng))
+    t = Tela("#f6ecd6")
+    cortina(t, rng, P("oliva", "alterna"), fileiras=3, tex=tx_canelado(90, 3.5))
     return t
 
-# ===== Coleção 4 — SÁLVIA
-@reg("16_salvia_paisagem")
+@reg("15_oliva_origami")
 def _(rng):
-    t = Tela("#f6f3ea")
-    paisagem(t, rng, P("salvia", "claro")[1:], sol="#f0dfa6", tex=tx_fibras(rng, forca=0.04))
+    t = Tela("#eedfbf")
+    facetas(t, rng, P("oliva", "alterna"), ang=-15, tex=tx_feltro(rng))
     return t
 
-@reg("17_salvia_bolhas")
+# ===== SÁLVIA
+@reg("16_salvia_folhagem")
 def _(rng):
     t = Tela("#f1efe3")
-    bolhas(t, rng, P("salvia", "alterna")[:7], qtd=6, aneis=5, rmin=0.14, rmax=0.36, tex=CONTORNO)
+    folhagem(t, rng, P("salvia", "escuro")[:6], qtd=14, tam=(0.25, 0.45), tex=tx_fibras(rng, forca=0.03))
     return t
 
-@reg("18_salvia_vortice")
-def _(rng):
-    t = Tela("#4f7d69")
-    espiral(t, rng, P("salvia", "claro")[1:7], cx=0.58, cy=0.45, bracos=5, torcao=-1.6,
-            tex=tx_fibras(rng), miolo="#f0dfa6")
-    return t
-
-@reg("19_salvia_arcos")
+@reg("17_salvia_arlequim")
 def _(rng):
     t = Tela("#f1efe3")
-    arcos(t, rng, P("salvia", "alterna")[:7],
-          [(0.5, 1.08, 0.75, 9), (0.0, 0.0, 0.42, 6), (1.0, 0.25, 0.30, 5)], tex=tx_tecido(3.5), larg=0.065)
+    losangos(t, rng, P("salvia", "alterna"), linhas=13, por_linha=5, tex=CONTORNO, onda=0.04)
     return t
 
-@reg("20_salvia_capim")
+@reg("18_salvia_cortina")
 def _(rng):
     t = Tela("#f6f3ea")
-    circulo(t, 0.30, 0.22, 0.10, "#f0dfa6", tex=CONTORNO)
-    chamas(t, rng, P("salvia", "claro")[1:], tex=tx_canelado(90, 3), altura=(0.25, 0.95),
-           pontas=(6, 11), amp=0.20)
+    cortina(t, rng, P("salvia", "escuro")[:7], fileiras=4, tex=tx_fibras(rng, vertical=True))
     return t
 
-# ===== Coleção 5 — PÊSSEGO
-@reg("21_pessego_portal")
+@reg("19_salvia_plissado")
+def _(rng):
+    t = Tela("#f1efe3")
+    plissado(t, rng, ["#e4ecdc", "#b2ccb5", "#cfdfcb", "#8fb39c"] * 6, ang=70, n=20, amp=0.12)
+    return t
+
+@reg("20_salvia_estilhacos")
+def _(rng):
+    t = Tela("#f6f3ea")
+    estilhacos(t, rng, P("salvia", "alterna"), n=12, tex=tx_pontos(5), tam=(0.3, 0.75))
+    return t
+
+# ===== PÊSSEGO
+@reg("21_pessego_papel_rasgado")
 def _(rng):
     t = Tela("#fdf2e3")
-    moldura(t, rng, P("pessego", "claro"), rmin=0.12, rmax=0.85, esc=(1.35, 0.85), tex=CONTORNO)
+    rasgado(t, rng, P("pessego", "escuro"), ang=35, inicio=-0.05, fim=1.0, amp=0.08, tex=tx_feltro(rng))
     return t
 
-@reg("22_pessego_flor")
+@reg("22_pessego_chevron")
 def _(rng):
     t = Tela("#fdf2e3")
-    flor(t, rng, P("pessego", "escuro"), cx=0.62, cy=0.40, rmax=0.85, rmin=0.06, tex=tx_pontos(5.5))
+    chevron(t, rng, P("pessego", "alterna"), ang=90, n=14, amp=0.10, dentes=3.5, tex=tx_tecido(3))
     return t
 
-@reg("23_pessego_ondulacao")
+@reg("23_pessego_tranca")
+def _(rng):
+    t = Tela("#fdf2e3")
+    tranca(t, rng, ["#c9763c", "#fbe7cf", "#e59f66", "#f4c899", "#d98a4e", "#f8d9b4"], ang=80, faixas=3,
+           tex=CONTORNO, larg=0.12, cruzes=2.2)
+    return t
+
+@reg("24_pessego_terracos")
 def _(rng):
     t = Tela("#c9763c")
-    ondulacao(t, rng, P("pessego", "alterna") + P("pessego", "alterna")[:4], cx=1.15, cy=-0.1, n=12,
-              rmax=1.6, rmin=0.12, tex=tx_canelado(-45, 4), distorcao=0.07)
+    terracos(t, rng, P("pessego", "escuro")[1:], ang=25, degraus=5, inicio=0.0, fim=1.0, tex=tx_canelado(25, 4))
     return t
 
-@reg("24_pessego_leque")
+@reg("25_pessego_pinceladas")
 def _(rng):
     t = Tela("#fdf2e3")
-    leque(t, rng, P("pessego", "escuro") + P("pessego", "escuro")[:3], cx=-0.05, cy=-0.05,
-          a0=-5, a1=95, tex=tx_feltro(rng))
+    pinceladas(t, rng, P("pessego", "alterna"), qtd=14, ang=60, dispersao=60, larg=(0.06, 0.14))
     return t
 
-@reg("25_pessego_correnteza")
-def _(rng):
-    t = Tela("#fbe7cf")
-    fitas(t, rng, P("pessego", "alterna"), ang=-25, n=14, amp=0.15, larg=(0.04, 0.10),
-          fmin=0.8, fmax=1.8, tex=tx_fibras(rng), aleatorio=True)
-    return t
-
-# ===== Coleção 6 — MARFIM / SEDA
-@reg("26_marfim_seda")
-def _(rng):
-    t = Tela("#efe8d9")
-    fitas(t, rng, P("marfim", "escuro")[2:], ang=-35, n=16, larg=(0.06, 0.13), seda=True)
-    return t
-
-@reg("27_marfim_escamas")
+# ===== MARFIM
+@reg("26_marfim_op_art")
 def _(rng):
     t = Tela("#faf7ef")
-    escamas(t, rng, P("marfim", "claro"), linhas=11, por_linha=6, tex=CONTORNO, onda=0.04)
+    op_art(t, rng, ["#7f6c50", "#faf7ef", "#c4b494", "#f3eee2", "#a49272", "#e9e1cd"], ang=-30, n=26, amp=0.11)
     return t
 
-@reg("28_marfim_fenda")
+@reg("27_marfim_origami")
 def _(rng):
     t = Tela("#6e5d44")
-    canyon(t, rng, P("marfim", "escuro"), ang=70, tex=tx_tecido(2.5), wmin=0.02, wmax=0.50)
+    facetas(t, rng, P("marfim", "alterna"), ang=60, tex=tx_canelado(-30, 3), nos=(3, 6))
     return t
 
-@reg("29_marfim_seixos")
-def _(rng):
-    t = Tela("#f3eee2")
-    seixos(t, rng, P("marfim", "alterna"), qtd=12, aneis=3, tex=tx_pontos(4))
-    return t
-
-@reg("30_marfim_dunas")
+@reg("28_marfim_blocos")
 def _(rng):
     t = Tela("#faf7ef")
-    montanhas(t, rng, P("marfim", "claro"), tex=tx_canelado(10, 3), inicio=0.15, fim=0.98)
+    blocos(t, rng, P("marfim", "alterna"), qtd=16, tex=CONTORNO, giro=25)
+    return t
+
+@reg("29_marfim_capim")
+def _(rng):
+    t = Tela("#f3eee2")
+    laminas(t, rng, P("marfim", "escuro")[:6], qtd=34, altura=(0.3, 0.9), larg=(0.035, 0.07), vento=-0.2)
+    return t
+
+@reg("30_marfim_cascata")
+def _(rng):
+    t = Tela("#faf7ef")
+    cachoeira(t, rng, P("marfim", "escuro"), tex=tx_tecido(2.5), amp=0.10)
     return t
 
 
@@ -768,7 +772,7 @@ if __name__ == "__main__":
     for i, (nome, f) in enumerate(ARTES):
         if so and not any(nome.startswith(s) for s in so):
             continue
-        rng = np.random.default_rng(2000 + i)
+        rng = np.random.default_rng(3000 + i)
         t = f(rng)
         t.textura(rng, 0.8)
         t.vinheta()
