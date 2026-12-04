@@ -21,12 +21,19 @@ export async function middleware(req: NextRequest) {
   });
   const { data: { user } } = await sb.auth.getUser();
   const publica = PUBLICAS.some((p) => req.nextUrl.pathname.startsWith(p));
-  if (!user && !publica) {
-    const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-    const proto = req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "");
-    return NextResponse.redirect(host ? `${proto}://${host}/login` : new URL("/login", req.url));
+  // senha provisória: obriga a trocar antes de usar o app
+  if (user?.user_metadata?.trocar_senha === true && !req.nextUrl.pathname.startsWith("/trocar-senha")) {
+    return redirecionar(req, "/trocar-senha");
   }
+  if (!user && !publica) return redirecionar(req, "/login");
   return res;
+}
+
+function redirecionar(req: NextRequest, caminho: string) {
+  const u = req.nextUrl.clone();
+  u.pathname = caminho;
+  u.search = "";
+  return NextResponse.redirect(u);
 }
 
 export const config = {
