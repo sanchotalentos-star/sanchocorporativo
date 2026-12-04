@@ -52,3 +52,23 @@ export async function copiarMetas(form: FormData) {
   }
   revalidatePath("/", "layout");
 }
+
+/** Gestor define quais indicadores cada agente acompanha (semana e mês). */
+export async function salvarIndicadores(rdNome: string, semana: string[], mes: string[]): Promise<{ ok: boolean; erro?: string }> {
+  const eu = await agenteAtual();
+  if (eu?.papel !== "gestor") return { ok: false, erro: "Só a gestão define indicadores." };
+  if (!semana.length && !mes.length) return { ok: false, erro: "Escolha ao menos um indicador." };
+  const sb = await supabaseServidor();
+  const { data: validas } = await sb.from("metricas").select("codigo");
+  const ok = new Set((validas ?? []).map((m) => m.codigo));
+  const limpa = (l: string[]) => [...new Set(l)].filter((c) => ok.has(c));
+  const { data: conf } = await sb.from("configuracoes").select("valor").eq("chave", "metricas_por_agente").maybeSingle();
+  const atual = (conf?.valor ?? {}) as Record<string, { semana?: string[]; mes?: string[] }>;
+  const novo = { ...atual, [rdNome]: { semana: limpa(semana), mes: limpa(mes) } };
+  const { error } = await sb.from("configuracoes").upsert({ chave: "metricas_por_agente", valor: novo });
+  if (error) return { ok: false, erro: error.message };
+  await sb.from("audit_log").insert({ entidade: "configuracoes", entidade_id: "metricas_por_agente", acao: "editar_indicadores",
+    diff: { agente: rdNome, antes: atual[rdNome] ?? null, depois: novo[rdNome] }, usuario_id: eu.id });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}

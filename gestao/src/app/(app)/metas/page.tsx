@@ -5,6 +5,7 @@ import { engenhariaReversa, taxasHistoricas } from "@/lib/funil";
 import { carregarRealizado } from "@/lib/metas";
 import { diasUteis, fimMes, hojeISO, inicioMes, inicioSemana, somarDias } from "@/lib/periodo";
 import { agenteAtual, supabaseServidor } from "@/lib/supabase/server";
+import { EditorIndicadores } from "@/components/EditorIndicadores";
 import { copiarMetas, salvarMetas } from "./acoes";
 
 const METRICAS_SEMANA = ["ligacoes", "ligacoes_efetivas", "whatsapp", "followups", "reunioes_agendadas", "reunioes_realizadas", "propostas", "indicacoes_solicitadas"];
@@ -24,7 +25,7 @@ export default async function Metas({ searchParams }: { searchParams: Promise<{ 
   const sb = await supabaseServidor();
   const [{ data: agentes }, { data: metricas }, { data: metas }, hist, { data: fatMes }] = await Promise.all([
     sb.from("agentes").select("id, nome, papel, rd_nome_agente, foco").eq("ativo", true).neq("papel", "leitura").order("nome"),
-    sb.from("metricas").select("codigo, nome, unidade").order("ordem"),
+    sb.from("metricas").select("codigo, nome, unidade, grupo").order("ordem"),
     sb.from("metas").select("agente_id, metrica, valor_base, valor_desafio, valor_superacao").eq("periodo", periodo).eq("inicio", inicio),
     carregarRealizado(sb, somarDias(hoje, -90), hoje),
     sb.from("metas").select("agente_id, valor_base").eq("periodo", "mes").eq("metrica", "faturamento").eq("inicio", inicioMes(inicio)),
@@ -74,6 +75,13 @@ export default async function Metas({ searchParams }: { searchParams: Promise<{ 
         {linhas.map((a) => (
           <fieldset key={a.id} className="rounded-2xl bg-superficie border border-borda p-4">
             <legend className="px-1 font-semibold">{a.nome}</legend>
+            {a.id !== "coletiva" && a.rdNome && (
+              <div className="mb-2 text-right">
+                <EditorIndicadores rdNome={a.rdNome} nome={a.nome}
+                  metricas={(metricas ?? []).map((m) => ({ codigo: m.codigo, nome: m.nome, grupo: m.grupo }))}
+                  semana={porAgente[a.rdNome]?.semana ?? METRICAS_SEMANA} mes={porAgente[a.rdNome]?.mes ?? METRICAS_MES} />
+              </div>
+            )}
             {a.foco && <p className="-mt-1 mb-1 text-xs text-suave">{a.foco}</p>}
             {a.id !== "coletiva" && <Sugestao hist={hist.get(a.id)} metaMes={metaFat.get(a.id)} periodo={periodo} uteis={periodo === "semana" ? 5 : diasUteis(inicioMes(inicio), fimMes(inicio))} />}
             <div className="mt-2 overflow-x-auto">

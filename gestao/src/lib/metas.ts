@@ -45,16 +45,26 @@ export function somaTime(r: Realizado): Map<string, number> {
 
 export async function carregarMetas(sb: SupabaseClient, tipo: "semana" | "mes", hoje?: string) {
   const p: Periodo = calcPeriodo(tipo, hoje);
-  const [{ data: metas, error }, { data: metricas }, realizado] = await Promise.all([
+  const [{ data: metas, error }, { data: metricas }, realizado, { data: conf }, { data: ags }] = await Promise.all([
     sb.from("metas").select("agente_id, metrica, valor_base, valor_desafio, valor_superacao").eq("periodo", tipo).eq("inicio", p.inicio),
     sb.from("metricas").select("codigo, nome, grupo, unidade, ordem").order("ordem"),
     carregarRealizado(sb, p.inicio, p.fim),
+    sb.from("configuracoes").select("valor").eq("chave", "metricas_por_agente").maybeSingle(),
+    sb.from("agentes").select("id, rd_nome_agente"),
   ]);
+  // indicadores escolhidos pela gestão para cada agente: metas fora da lista não aparecem
+  const porAgente = (conf?.valor ?? {}) as Record<string, { semana?: string[]; mes?: string[] }>;
+  const rdNomePorId = new Map((ags ?? []).map((a) => [a.id as string, a.rd_nome_agente as string | null]));
+  const permitido = (agenteId: string | null, metrica: string) => {
+    if (!agenteId) return true;
+    const lista = porAgente[rdNomePorId.get(agenteId) ?? ""]?.[tipo];
+    return !lista || lista.includes(metrica);
+  };
   if (error) throw error;
   const info = new Map((metricas ?? []).map((m) => [m.codigo, m]));
   const time = somaTime(realizado);
 
-  const linhas: LinhaMeta[] = (metas ?? []).map((m) => {
+  const linhas: LinhaMeta[] = (metas ?? []).filter((m) => permitido(m.agente_id, m.metrica)).map((m) => {
     const real = m.agente_id ? realizado.get(m.agente_id)?.get(m.metrica) ?? 0 : time.get(m.metrica) ?? 0;
     const base = Number(m.valor_base);
     const desafio = m.valor_desafio === null ? null : Number(m.valor_desafio);
