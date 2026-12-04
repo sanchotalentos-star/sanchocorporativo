@@ -1,30 +1,50 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 
+type Modo = "entrar" | "primeiro";
+
 export default function Login() {
+  const router = useRouter();
+  const [modo, setModo] = useState<Modo>("entrar");
   const [email, setEmail] = useState("");
-  const [estado, setEstado] = useState<"livre" | "enviando" | "enviado" | "erro">("livre");
+  const [senha, setSenha] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
   const [semAcesso, setSemAcesso] = useState(false);
   useEffect(() => setSemAcesso(new URLSearchParams(window.location.search).has("sem_acesso")), []);
 
-  async function entrar(e: React.FormEvent) {
+  async function enviar(e: React.FormEvent) {
     e.preventDefault();
-    setEstado("enviando");
-    const { error } = await supabaseNavegador().auth.signInWithOtp({
-      email,
-      // cria a conta no 1º acesso; o acesso aos dados depende de estar cadastrado em `agentes`
-      options: { emailRedirectTo: `${location.origin}/auth/callback`, shouldCreateUser: true },
-    });
-    setEstado(error ? "erro" : "enviado");
-  }
-
-  async function google() {
-    await supabaseNavegador().auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${location.origin}/auth/callback` },
-    });
+    setErro(null);
+    setEnviando(true);
+    const sb = supabaseNavegador();
+    const r = modo === "entrar"
+      ? await sb.auth.signInWithPassword({ email, password: senha })
+      // 1º acesso: só funciona para e-mails cadastrados pela gestão em `agentes` (verificado ao vincular)
+      : await sb.auth.signUp({ email, password: senha });
+    if (r.error) {
+      setEnviando(false);
+      const m = r.error.message.toLowerCase();
+      setErro(
+        m.includes("invalid login") ? "E-mail ou senha incorretos."
+        : m.includes("already registered") ? "Este e-mail já tem acesso. Use a aba Entrar."
+        : m.includes("password") ? "A senha precisa de ao menos 8 caracteres."
+        : "Não foi possível entrar. Tente de novo.",
+      );
+      return;
+    }
+    const { data: agente } = await sb.rpc("vincular_agente");
+    if (!agente) {
+      await sb.auth.signOut();
+      setEnviando(false);
+      setErro("Seu e-mail ainda não está liberado. Peça acesso ao gestor.");
+      return;
+    }
+    router.replace("/hoje");
+    router.refresh();
   }
 
   return (
@@ -33,35 +53,31 @@ export default function Login() {
         <Logo className="h-12 w-auto text-white" />
         <p className="titulo mt-3 text-marca text-lg">Gestão comercial</p>
 
-        {semAcesso && estado === "livre" && (
-          <p className="mt-6 rounded-xl bg-white/10 p-3 text-sm">Seu e-mail ainda não está liberado. Peça acesso ao gestor.</p>
-        )}
-        {estado === "enviado" ? (
-          <p className="mt-10 rounded-xl bg-white/10 p-4">
-            Enviamos um link de acesso para <b>{email}</b>. Abra o e-mail neste aparelho.
-          </p>
-        ) : (
-          <form onSubmit={entrar} className="mt-10 space-y-3">
-            <label className="block text-sm text-white/70" htmlFor="email">E-mail de trabalho</label>
-            <input
-              id="email" type="email" required autoComplete="email" inputMode="email"
-              placeholder="voce@sancho.com.br" value={email} onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-xl bg-white text-texto px-4 py-3 text-base outline-none focus:ring-4 focus:ring-marca/50"
-            />
-            <button disabled={estado === "enviando"} className="w-full rounded-xl bg-marca py-3 font-semibold text-texto active:scale-[.98] disabled:opacity-60">
-              {estado === "enviando" ? "Enviando…" : "Receber link de acesso"}
-            </button>
-            {estado === "erro" && <p className="text-sm text-farol-vermelho">Não foi possível enviar. Confira se o e-mail está cadastrado.</p>}
-            {process.env.NEXT_PUBLIC_LOGIN_GOOGLE === "1" && (
-              <>
-                <div className="py-2 text-center text-xs text-white/50">ou</div>
-                <button type="button" onClick={google} className="w-full rounded-xl border border-white/30 py-3 font-medium">
-                  Entrar com Google
-                </button>
-              </>
-            )}
-          </form>
-        )}
+        {semAcesso && <p className="mt-6 rounded-xl bg-white/10 p-3 text-sm">Seu e-mail ainda não está liberado. Peça acesso ao gestor.</p>}
+
+        <div className="mt-8 grid grid-cols-2 rounded-xl bg-white/10 p-1 text-sm">
+          {([["entrar", "Entrar"], ["primeiro", "Primeiro acesso"]] as const).map(([m, r]) => (
+            <button key={m} type="button" onClick={() => { setModo(m); setErro(null); }}
+              className={`rounded-lg py-2 ${modo === m ? "bg-white text-texto font-semibold" : "text-white/70"}`}>{r}</button>
+          ))}
+        </div>
+
+        <form onSubmit={enviar} className="mt-5 space-y-3">
+          <label className="block text-sm text-white/70" htmlFor="email">E-mail de trabalho</label>
+          <input id="email" type="email" required autoComplete="email" inputMode="email" placeholder="voce@sancho.com.br"
+            value={email} onChange={(e) => setEmail(e.target.value)}
+            className="w-full rounded-xl bg-white text-texto px-4 py-3 text-base outline-none focus:ring-4 focus:ring-marca/50" />
+          <label className="block text-sm text-white/70" htmlFor="senha">{modo === "entrar" ? "Senha" : "Crie uma senha (mín. 8 caracteres)"}</label>
+          <input id="senha" type="password" required minLength={8} autoComplete={modo === "entrar" ? "current-password" : "new-password"}
+            value={senha} onChange={(e) => setSenha(e.target.value)}
+            className="w-full rounded-xl bg-white text-texto px-4 py-3 text-base outline-none focus:ring-4 focus:ring-marca/50" />
+          <button disabled={enviando} className="w-full rounded-xl bg-marca py-3 font-semibold text-texto active:scale-[.98] disabled:opacity-60">
+            {enviando ? "Entrando…" : modo === "entrar" ? "Entrar" : "Criar acesso"}
+          </button>
+          {erro && <p className="text-sm text-farol-amarelo">{erro}</p>}
+          {modo === "entrar" && <p className="pt-2 text-center text-xs text-white/50">Esqueceu a senha? Peça ao gestor para redefinir.</p>}
+          {modo === "primeiro" && <p className="pt-2 text-center text-xs text-white/50">Funciona só para e-mails já cadastrados pela gestão.</p>}
+        </form>
       </div>
     </main>
   );
