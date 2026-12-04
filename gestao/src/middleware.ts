@@ -37,5 +37,5 @@ function redirecionar(req: NextRequest, caminho: string) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|sancho-logo.svg|api/cron).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|sancho-logo.svg|icone.svg|manifest.webmanifest|api/cron).*)"],
 };

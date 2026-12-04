@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CampoSenha } from "@/components/CampoSenha";
 import { Logo } from "@/components/Logo";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 
@@ -14,7 +15,10 @@ export default function Login() {
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [semAcesso, setSemAcesso] = useState(false);
-  useEffect(() => setSemAcesso(new URLSearchParams(window.location.search).has("sem_acesso")), []);
+  useEffect(() => {
+    setSemAcesso(new URLSearchParams(window.location.search).has("sem_acesso"));
+    try { const e = localStorage.getItem("sancho_email"); if (e) setEmail(e); } catch { /* sem armazenamento local */ }
+  }, []);
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
@@ -43,6 +47,7 @@ export default function Login() {
       setErro("Seu e-mail ainda não está liberado. Peça acesso ao gestor.");
       return;
     }
+    try { localStorage.setItem("sancho_email", email.trim().toLowerCase()); } catch { /* sem armazenamento local */ }
     router.replace("/hoje");
     router.refresh();
   }
@@ -62,20 +67,23 @@ export default function Login() {
           ))}
         </div>
 
-        <form onSubmit={enviar} className="mt-5 space-y-3">
+        <form onSubmit={enviar} className="mt-5 space-y-3" name="login" method="post" action="/login">
           <label className="block text-sm text-white/70" htmlFor="email">E-mail de trabalho</label>
-          <input id="email" type="email" required autoComplete="email" inputMode="email" placeholder="voce@sancho.com.br"
+          <input id="email" name="email" type="email" required autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} placeholder="voce@sancho.com.br"
             value={email} onChange={(e) => setEmail(e.target.value)}
             className="w-full rounded-xl bg-white text-texto px-4 py-3 text-base outline-none focus:ring-4 focus:ring-marca/50" />
           <label className="block text-sm text-white/70" htmlFor="senha">{modo === "entrar" ? "Senha" : "Crie uma senha (mín. 8 caracteres)"}</label>
-          <input id="senha" type="password" required minLength={8} autoComplete={modo === "entrar" ? "current-password" : "new-password"}
-            value={senha} onChange={(e) => setSenha(e.target.value)}
-            className="w-full rounded-xl bg-white text-texto px-4 py-3 text-base outline-none focus:ring-4 focus:ring-marca/50" />
+          <CampoSenha id="senha" name="password" required minLength={8} autoComplete={modo === "entrar" ? "current-password" : "new-password"}
+            value={senha} onChange={(e) => setSenha(e.target.value)} />
           <button disabled={enviando} className="w-full rounded-xl bg-marca py-3 font-semibold text-texto active:scale-[.98] disabled:opacity-60">
             {enviando ? "Entrando…" : modo === "entrar" ? "Entrar" : "Criar acesso"}
           </button>
           {erro && <p className="text-sm text-farol-amarelo">{erro}</p>}
-          {modo === "entrar" && <p className="pt-2 text-center text-xs text-white/50">Esqueceu a senha? Peça ao gestor para redefinir.</p>}
+          {modo === "entrar" && (
+            <p className="pt-2 text-center text-xs text-white/50">
+              Você continua conectado neste aparelho até tocar em Sair.<br />Esqueceu a senha? Peça ao gestor para redefinir.
+            </p>
+          )}
           {modo === "primeiro" && <p className="pt-2 text-center text-xs text-white/50">Funciona só para e-mails já cadastrados pela gestão.</p>}
         </form>
       </div>

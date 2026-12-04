@@ -8,7 +8,8 @@ const barlowCondensed = Barlow_Condensed({ variable: "--font-barlow-condensed", 
 export const metadata: Metadata = {
   title: "Sancho Corporativo",
   description: "Gestão comercial da Sancho Gestão de Carreiras",
-  icons: { icon: "/sancho-logo.svg" },
+  icons: { icon: "/icone.svg", apple: "/icone.svg" },
+  appleWebApp: { capable: true, title: "Sancho", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#141414" };
