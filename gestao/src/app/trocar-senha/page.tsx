@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { CampoSenha } from "@/components/CampoSenha";
 import { Logo } from "@/components/Logo";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 
@@ -31,12 +32,10 @@ export default function TrocarSenha() {
         <Logo className="h-10 w-auto text-white" />
         <h1 className="titulo pt-4 text-2xl text-marca">Crie sua senha</h1>
         <p className="text-sm text-white/70">Você entrou com uma senha provisória. Escolha uma senha só sua para continuar.</p>
-        <input type="password" required minLength={8} autoComplete="new-password" placeholder="Nova senha (mín. 8 caracteres)"
-          value={senha} onChange={(e) => setSenha(e.target.value)}
-          className="w-full rounded-xl bg-white text-texto px-4 py-3 text-base outline-none focus:ring-4 focus:ring-marca/50" />
-        <input type="password" required minLength={8} autoComplete="new-password" placeholder="Repita a nova senha"
-          value={confirma} onChange={(e) => setConfirma(e.target.value)}
-          className="w-full rounded-xl bg-white text-texto px-4 py-3 text-base outline-none focus:ring-4 focus:ring-marca/50" />
+        <CampoSenha name="new-password" required minLength={8} autoComplete="new-password" placeholder="Nova senha (mín. 8 caracteres)"
+          value={senha} onChange={(e) => setSenha(e.target.value)} />
+        <CampoSenha name="confirm-password" required minLength={8} autoComplete="new-password" placeholder="Repita a nova senha"
+          value={confirma} onChange={(e) => setConfirma(e.target.value)} />
         <button disabled={enviando} className="w-full rounded-xl bg-marca py-3 font-semibold text-texto disabled:opacity-60">
           {enviando ? "Salvando…" : "Salvar e entrar"}
         </button>

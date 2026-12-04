@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BarraMeta, COR_FAROL, fmt } from "@/components/BarraMeta";
+import { COR_FAROL, fmt } from "@/components/BarraMeta";
 import { BotaoSincronizar } from "@/components/BotaoSincronizar";
+import { MetaEditavel } from "@/components/MetaEditavel";
 import { atingimento, brl, farol } from "@/lib/farol";
 import { carregarMetas } from "@/lib/metas";
 import { agenteAtual, supabaseServidor } from "@/lib/supabase/server";
@@ -70,7 +71,7 @@ export default async function Painel() {
       {metaCol && (
         <section className="rounded-2xl bg-texto p-4 text-white">
           <h2 className="titulo text-lg text-marca">🧡 Placar do time Sancho</h2>
-          <div className="mt-3 [&_.text-suave]:text-white/60 [&_.text-texto]:text-white [&_.bg-fundo]:bg-white/15"><BarraMeta m={{ ...metaCol, nome: "Faturamento coletivo" }} /></div>
+          <div className="mt-3 [&_.text-suave]:text-white/60 [&_.text-texto]:text-white [&_.bg-fundo]:bg-white/15"><MetaEditavel m={{ ...metaCol, nome: "Faturamento coletivo" }} periodo="mes" inicio={mes.periodo.inicio} /></div>
         </section>
       )}
 
@@ -96,7 +97,8 @@ export default async function Painel() {
                   <span className="ml-auto text-xs text-suave group-open:rotate-180 transition">▾</span>
                 </summary>
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
-                  {[...minhas, ...mesDele].map((l) => <BarraMeta key={l.metrica + l.base} m={l} />)}
+                  {minhas.map((l) => <MetaEditavel key={"s" + l.metrica} m={l} periodo="semana" inicio={semana.periodo.inicio} />)}
+                  {mesDele.map((l) => <MetaEditavel key={"m" + l.metrica} m={l} periodo="mes" inicio={mes.periodo.inicio} />)}
                 </div>
               </details>
             );

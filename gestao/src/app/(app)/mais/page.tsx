@@ -6,6 +6,7 @@ const ITENS = [
   { href: "/painel", rotulo: "Painel da gestão", desc: "Faturamento, projeção, semáforo do time", gestor: true },
   { href: "/metas", rotulo: "Metas", desc: "Base, desafio e superação · funil reverso", gestor: true },
   { href: "/pipeline", rotulo: "Pipeline", desc: "Espelho do RD Station" },
+  { href: "/time", rotulo: "Quem faz o quê", desc: "Atribuições, divisão do comercial e quem atende cada oportunidade" },
 ];
 const EM_BREVE = [
   ["Agenda e alertas", "Fase 2"], ["Carteira de clientes", "Fase 2"], ["Fila de leads", "Fase 2"], ["Modo TV", "Fase 2"],
