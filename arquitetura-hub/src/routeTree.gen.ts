@@ -23,10 +23,12 @@ import { Route as DashboardMembroPilaresRouteImport } from './routes/dashboard/m
 import { Route as DashboardMembroOkrRouteImport } from './routes/dashboard/membro/okr'
 import { Route as DashboardMembroMarketingRouteImport } from './routes/dashboard/membro/marketing'
 import { Route as DashboardMembroKpisRouteImport } from './routes/dashboard/membro/kpis'
+import { Route as DashboardMembroCampanhasRouteImport } from './routes/dashboard/membro/campanhas'
 import { Route as DashboardMembroAgendaRouteImport } from './routes/dashboard/membro/agenda'
 import { Route as DashboardAdminVisibilidadeRouteImport } from './routes/dashboard/admin/visibilidade'
 import { Route as DashboardAdminRelatoriosRouteImport } from './routes/dashboard/admin/relatorios'
 import { Route as DashboardAdminMembrosRouteImport } from './routes/dashboard/admin/membros'
+import { Route as DashboardAdminCampanhasRouteImport } from './routes/dashboard/admin/campanhas'
 
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
@@ -102,6 +104,12 @@ const DashboardMembroKpisRoute = DashboardMembroKpisRouteImport.update({
   path: '/kpis',
   getParentRoute: () => DashboardMembroRoute,
 } as any)
+const DashboardMembroCampanhasRoute =
+  DashboardMembroCampanhasRouteImport.update({
+    id: '/campanhas',
+    path: '/campanhas',
+    getParentRoute: () => DashboardMembroRoute,
+  } as any)
 const DashboardMembroAgendaRoute = DashboardMembroAgendaRouteImport.update({
   id: '/agenda',
   path: '/agenda',
@@ -124,16 +132,23 @@ const DashboardAdminMembrosRoute = DashboardAdminMembrosRouteImport.update({
   path: '/membros',
   getParentRoute: () => DashboardAdminRoute,
 } as any)
+const DashboardAdminCampanhasRoute = DashboardAdminCampanhasRouteImport.update({
+  id: '/campanhas',
+  path: '/campanhas',
+  getParentRoute: () => DashboardAdminRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/dashboard/admin': typeof DashboardAdminRouteWithChildren
   '/dashboard/membro': typeof DashboardMembroRouteWithChildren
+  '/dashboard/admin/campanhas': typeof DashboardAdminCampanhasRoute
   '/dashboard/admin/membros': typeof DashboardAdminMembrosRoute
   '/dashboard/admin/relatorios': typeof DashboardAdminRelatoriosRoute
   '/dashboard/admin/visibilidade': typeof DashboardAdminVisibilidadeRoute
   '/dashboard/membro/agenda': typeof DashboardMembroAgendaRoute
+  '/dashboard/membro/campanhas': typeof DashboardMembroCampanhasRoute
   '/dashboard/membro/kpis': typeof DashboardMembroKpisRoute
   '/dashboard/membro/marketing': typeof DashboardMembroMarketingRoute
   '/dashboard/membro/okr': typeof DashboardMembroOkrRoute
@@ -148,10 +163,12 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/dashboard/admin/campanhas': typeof DashboardAdminCampanhasRoute
   '/dashboard/admin/membros': typeof DashboardAdminMembrosRoute
   '/dashboard/admin/relatorios': typeof DashboardAdminRelatoriosRoute
   '/dashboard/admin/visibilidade': typeof DashboardAdminVisibilidadeRoute
   '/dashboard/membro/agenda': typeof DashboardMembroAgendaRoute
+  '/dashboard/membro/campanhas': typeof DashboardMembroCampanhasRoute
   '/dashboard/membro/kpis': typeof DashboardMembroKpisRoute
   '/dashboard/membro/marketing': typeof DashboardMembroMarketingRoute
   '/dashboard/membro/okr': typeof DashboardMembroOkrRoute
@@ -169,10 +186,12 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/dashboard/admin': typeof DashboardAdminRouteWithChildren
   '/dashboard/membro': typeof DashboardMembroRouteWithChildren
+  '/dashboard/admin/campanhas': typeof DashboardAdminCampanhasRoute
   '/dashboard/admin/membros': typeof DashboardAdminMembrosRoute
   '/dashboard/admin/relatorios': typeof DashboardAdminRelatoriosRoute
   '/dashboard/admin/visibilidade': typeof DashboardAdminVisibilidadeRoute
   '/dashboard/membro/agenda': typeof DashboardMembroAgendaRoute
+  '/dashboard/membro/campanhas': typeof DashboardMembroCampanhasRoute
   '/dashboard/membro/kpis': typeof DashboardMembroKpisRoute
   '/dashboard/membro/marketing': typeof DashboardMembroMarketingRoute
   '/dashboard/membro/okr': typeof DashboardMembroOkrRoute
@@ -191,10 +210,12 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard/admin'
     | '/dashboard/membro'
+    | '/dashboard/admin/campanhas'
     | '/dashboard/admin/membros'
     | '/dashboard/admin/relatorios'
     | '/dashboard/admin/visibilidade'
     | '/dashboard/membro/agenda'
+    | '/dashboard/membro/campanhas'
     | '/dashboard/membro/kpis'
     | '/dashboard/membro/marketing'
     | '/dashboard/membro/okr'
@@ -209,10 +230,12 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/dashboard/admin/campanhas'
     | '/dashboard/admin/membros'
     | '/dashboard/admin/relatorios'
     | '/dashboard/admin/visibilidade'
     | '/dashboard/membro/agenda'
+    | '/dashboard/membro/campanhas'
     | '/dashboard/membro/kpis'
     | '/dashboard/membro/marketing'
     | '/dashboard/membro/okr'
@@ -229,10 +252,12 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard/admin'
     | '/dashboard/membro'
+    | '/dashboard/admin/campanhas'
     | '/dashboard/admin/membros'
     | '/dashboard/admin/relatorios'
     | '/dashboard/admin/visibilidade'
     | '/dashboard/membro/agenda'
+    | '/dashboard/membro/campanhas'
     | '/dashboard/membro/kpis'
     | '/dashboard/membro/marketing'
     | '/dashboard/membro/okr'
@@ -352,6 +377,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardMembroKpisRouteImport
       parentRoute: typeof DashboardMembroRoute
     }
+    '/dashboard/membro/campanhas': {
+      id: '/dashboard/membro/campanhas'
+      path: '/campanhas'
+      fullPath: '/dashboard/membro/campanhas'
+      preLoaderRoute: typeof DashboardMembroCampanhasRouteImport
+      parentRoute: typeof DashboardMembroRoute
+    }
     '/dashboard/membro/agenda': {
       id: '/dashboard/membro/agenda'
       path: '/agenda'
@@ -380,10 +412,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAdminMembrosRouteImport
       parentRoute: typeof DashboardAdminRoute
     }
+    '/dashboard/admin/campanhas': {
+      id: '/dashboard/admin/campanhas'
+      path: '/campanhas'
+      fullPath: '/dashboard/admin/campanhas'
+      preLoaderRoute: typeof DashboardAdminCampanhasRouteImport
+      parentRoute: typeof DashboardAdminRoute
+    }
   }
 }
 
 interface DashboardAdminRouteChildren {
+  DashboardAdminCampanhasRoute: typeof DashboardAdminCampanhasRoute
   DashboardAdminMembrosRoute: typeof DashboardAdminMembrosRoute
   DashboardAdminRelatoriosRoute: typeof DashboardAdminRelatoriosRoute
   DashboardAdminVisibilidadeRoute: typeof DashboardAdminVisibilidadeRoute
@@ -391,6 +431,7 @@ interface DashboardAdminRouteChildren {
 }
 
 const DashboardAdminRouteChildren: DashboardAdminRouteChildren = {
+  DashboardAdminCampanhasRoute: DashboardAdminCampanhasRoute,
   DashboardAdminMembrosRoute: DashboardAdminMembrosRoute,
   DashboardAdminRelatoriosRoute: DashboardAdminRelatoriosRoute,
   DashboardAdminVisibilidadeRoute: DashboardAdminVisibilidadeRoute,
@@ -403,6 +444,7 @@ const DashboardAdminRouteWithChildren = DashboardAdminRoute._addFileChildren(
 
 interface DashboardMembroRouteChildren {
   DashboardMembroAgendaRoute: typeof DashboardMembroAgendaRoute
+  DashboardMembroCampanhasRoute: typeof DashboardMembroCampanhasRoute
   DashboardMembroKpisRoute: typeof DashboardMembroKpisRoute
   DashboardMembroMarketingRoute: typeof DashboardMembroMarketingRoute
   DashboardMembroOkrRoute: typeof DashboardMembroOkrRoute
@@ -416,6 +458,7 @@ interface DashboardMembroRouteChildren {
 
 const DashboardMembroRouteChildren: DashboardMembroRouteChildren = {
   DashboardMembroAgendaRoute: DashboardMembroAgendaRoute,
+  DashboardMembroCampanhasRoute: DashboardMembroCampanhasRoute,
   DashboardMembroKpisRoute: DashboardMembroKpisRoute,
   DashboardMembroMarketingRoute: DashboardMembroMarketingRoute,
   DashboardMembroOkrRoute: DashboardMembroOkrRoute,

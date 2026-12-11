@@ -96,6 +96,30 @@ Vamos usar mecânicas de **outros mundos**: futebol, carnaval, reality show, tec
 
 ---
 
+## 4.1 Canais de presença: onde o livro precisa estar
+
+Notoriedade não vem só de post e imprensa: vem de **estar onde o público já está reunido**. A regra é uma só: **presença sem captura de contato é só aplauso.** Em todo evento, use o QR com formulário (o mesmo modelo do `se-amostramento.html`) e mande o follow-up em até 48 horas.
+
+| Canal | O que fazer | Captura de contato |
+|---|---|---|
+| **Evento próprio: lançamento** | A "Apresentação dos Reforços" (Ato 2) | QR na entrada + sorteio só para cadastrados |
+| **Evento próprio: aula aberta** | "Se amostre em 60 minutos": aula prática, mensal, gratuita ou a preço simbólico | Inscrição + material por WhatsApp |
+| **Mesa para formadores de opinião** | Café para 12 pessoas (jornalistas, líderes de associações, criadores locais) antes do lançamento | Follow-up individual em 48h |
+| **Entidades e associações** | Associação comercial, CDL, conselhos profissionais (OAB, CRM, CRC, CREA...), câmaras setoriais: café temático para associados | Lista da entidade + QR no encerramento |
+| **Palestras em empresas** | Convenções de vendas, integração e eventos de fim de ano, com exemplares do livro incluídos | QR com bônus para os colaboradores |
+| **Palcos de terceiros** | Congressos, feiras e meetups que reúnem profissionais liberais e empreendedores. Enviar proposta à curadoria com 3 a 6 meses de antecedência | Último slide com QR + oferta da sala |
+| **Evento de outro segmento** | Levar o desafio "Se amostre em 30s" para um festival gastronômico, um evento de tecnologia ou de moda: ser o único autor de carreira ali | Ativação com cadastro |
+| **Podcasts, rádio e colunas** | 20 programas que falam com profissionais (não só de carreira) + proposta de coluna mensal num veículo local | Link exclusivo por programa |
+| **Comunidades** | Grupos de empreendedores, igrejas, clubes, grupos de corrida, faculdades: uma conversa útil, com autorização de quem lidera | Material gratuito mediante cadastro |
+
+**Ritmo sugerido:** 1 evento próprio por mês, 2 palcos de terceiros por mês e 1 entidade ou empresa por semana após o lançamento.
+
+**Indicadores de presença:** eventos por mês, contatos capturados por evento, custo por contato e % de contatos que compram ou indicam em 60 dias.
+
+As propostas prontas (curadoria, parceria, palestra em empresa, convite, roteiro de captura e follow-up) estão no Estúdio, em **Peças › Eventos e parcerias**, e a agenda de presença já vem com as primeiras linhas no exemplo do livro.
+
+---
+
 ## 5. Peças prontas
 
 ### 5.1 Release (imprensa)
@@ -217,4 +241,4 @@ Pré-venda: [link]
 
 ---
 
-*Gerado com o Estúdio de Campanhas Sancho (`campanhas.html`). Para editar este caso no estúdio, clique em "Exemplo: livro".*
+*Feito com o Estúdio de Campanhas Sancho (no hub Arquitetura de Relevância, menu "Estúdio de Campanhas"). Para editar este caso no Estúdio, clique em "Exemplo: livro".*
