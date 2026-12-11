@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/* Identidade Sancho: preto do logo + laranja do canvas de negócio */
+:root {
+  --fundo: #f6f5f2;
+  --superficie: #ffffff;
+  --texto: #141414;
+  --texto-suave: #6b6b6b;
+  --borda: #e6e3dd;
+  --marca: #f28a1d;
+  --marca-escura: #c96a08;
+  /* Farol único Sancho */
+  --farol-vermelho: #d93a2b;
+  --farol-amarelo: #e8b10e;
+  --farol-verde: #2f9e55;
+  --farol-vinho: #7a1f3d;
+}
+
+@theme inline {
+  --color-fundo: var(--fundo);
+  --color-superficie: var(--superficie);
+  --color-texto: var(--texto);
+  --color-suave: var(--texto-suave);
+  --color-borda: var(--borda);
+  --color-marca: var(--marca);
+  --color-marca-escura: var(--marca-escura);
+  --color-farol-vermelho: var(--farol-vermelho);
+  --color-farol-amarelo: var(--farol-amarelo);
+  --color-farol-verde: var(--farol-verde);
+  --color-farol-vinho: var(--farol-vinho);
+  --font-sans: var(--font-barlow), system-ui, sans-serif;
+  --font-titulo: var(--font-barlow-condensed), var(--font-barlow), system-ui, sans-serif;
+}
+
+body {
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: var(--font-barlow), system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.titulo {
+  font-family: var(--font-barlow-condensed), var(--font-barlow), system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}

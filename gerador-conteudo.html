@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gerador de Conteudo</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  height: 100%;
+  font-family: 'Inter', system-ui, sans-serif;
+  background: #F0F2F5;
+  color: #111318;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+button { font-family: inherit; cursor: pointer; }
+img { max-width: 100%; }
+
+:root {
+  --bg:        #F0F2F5;
+  --surface:   #FFFFFF;
+  --panel:     #FAFBFC;
+  --border:    #E2E5EA;
+  --border-hi: #CBD0D8;
+  --ink:       #111318;
+  --ink-2:     #5A6172;
+  --ink-3:     #9BA3B0;
+  --pink:      #D91460;
+  --pink-lt:   rgba(217,20,96,.08);
+  --pink-bdr:  rgba(217,20,96,.2);
+  --green:     #0F7A3D;
+  --green-lt:  rgba(15,122,61,.1);
+  --amber:     #996008;
+  --amber-lt:  rgba(153,96,8,.1);
+  --blue:      #1E3FAA;
+  --blue-lt:   rgba(30,63,170,.09);
+  --orange:    #B84C10;
+  --orange-lt: rgba(184,76,16,.1);
+  --r:         4px;
+  --r2:        6px;
+}
+
+/* ── APP SHELL ── */
+.app {
+  height: 100%;
+  display: grid;
+  grid-template-rows: 44px 1fr;
+  overflow: hidden;
+}
+
+/* ── TOPBAR ── */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 0 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.t-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 16px;
+  border-right: 1px solid var(--border);
+  margin-right: 14px;
+}
+.t-logo-sq {
+  width: 22px; height: 22px;
+  border-radius: 4px;
+  background: var(--pink);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 800; color: #fff;
+}
+.t-name { font-size: 13px; font-weight: 700; color: var(--ink); }
+.t-title { font-size: 12px; font-weight: 500; color: var(--ink-2); flex: 1; }
+.t-upd { font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; margin-right: 12px; }
+.t-btn {
+  font-size: 12px; font-weight: 600; color: var(--ink-2);
+  background: transparent; border: 1px solid var(--border-hi);
+  padding: 5px 11px; border-radius: var(--r);
+  transition: background .12s, color .12s;
+  display: flex; align-items: center; gap: 5px;
+}
+.t-btn:hover { background: var(--bg); color: var(--ink); }
+.t-btn.loading { opacity: .38; pointer-events: none; }
+.spin { display: inline-block; }
+.t-btn.loading .spin { animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── BODY ── */
+.body {
+  display: grid;
+  grid-template-columns: 220px 1fr 340px;
+  min-height: 0; overflow: hidden;
+}
+
+/* ── ZONE PANEL ── */
+.zone-panel {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.panel-head {
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.panel-label {
+  font-size: 10px; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3);
+}
+.panel-sub { font-size: 11px; color: var(--ink-2); margin-top: 2px; }
+
+.zones-list {
+  padding: 8px; display: flex; flex-direction: column; gap: 2px;
+  overflow-y: auto; flex: 1;
+}
+.zone-btn {
+  display: flex; align-items: flex-start; gap: 9px;
+  padding: 9px 10px; border-radius: var(--r2);
+  border: 1.5px solid transparent; background: transparent;
+  text-align: left; width: 100%;
+  transition: background .1s, border-color .1s;
+}
+.zone-btn:hover { background: var(--bg); }
+.zone-btn.active { background: var(--pink-lt); border-color: var(--pink-bdr); }
+.z-icon {
+  width: 28px; height: 28px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; flex-shrink: 0; margin-top: 1px;
+  background: var(--bg); transition: background .1s;
+}
+.zone-btn.active .z-icon { background: rgba(217,20,96,.12); }
+.z-info { display: flex; flex-direction: column; min-width: 0; }
+.z-name { font-size: 12px; font-weight: 600; color: var(--ink-2); line-height: 1.3; }
+.zone-btn.active .z-name { color: var(--pink); }
+.z-ct { font-size: 10px; font-weight: 500; color: var(--ink-3); font-variant-numeric: tabular-nums; margin-top: 1px; }
+
+.zone-divider { margin: 8px 14px; border: none; border-top: 1px solid var(--border); }
+
+.src-section { padding: 8px 14px 12px; flex-shrink: 0; }
+.src-list { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+.src-item { display: flex; align-items: center; gap: 7px; }
+.s-led { width: 5px; height: 5px; border-radius: 50%; background: var(--ink-3); flex-shrink: 0; }
+.s-led.ok   { background: var(--green); }
+.s-led.err  { background: var(--orange); }
+.s-led.pend { background: var(--amber); animation: blink 1s ease-in-out infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+.s-name { flex: 1; font-size: 11px; color: var(--ink-2); font-weight: 500; }
+.s-ct { font-size: 11px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* ── TOPICS PANEL ── */
+.topics-panel {
+  display: flex; flex-direction: column;
+  min-height: 0; background: var(--panel);
+  border-right: 1px solid var(--border);
+}
+.filter-row {
+  display: flex; align-items: center; gap: 4px;
+  padding: 8px 14px; border-bottom: 1px solid var(--border);
+  background: var(--surface); flex-shrink: 0;
+  overflow-x: auto; scrollbar-width: none;
+}
+.filter-row::-webkit-scrollbar { display: none; }
+.f-btn {
+  font-size: 11px; font-weight: 600; padding: 4px 10px;
+  border-radius: var(--r); border: 1px solid transparent;
+  background: transparent; color: var(--ink-2);
+  transition: all .1s; white-space: nowrap; flex-shrink: 0;
+}
+.f-btn:hover { background: var(--bg); color: var(--ink); }
+.f-btn.active { background: var(--surface); border-color: var(--border-hi); color: var(--ink); font-weight: 700; }
+
+.topics-meta {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 14px; border-bottom: 1px solid var(--border);
+  background: var(--panel); flex-shrink: 0;
+}
+.tm-count { font-size: 11px; font-weight: 600; color: var(--ink-2); flex: 1; font-variant-numeric: tabular-nums; }
+.tm-sel { font-size: 11px; font-weight: 700; color: var(--pink); }
+
+.topics-scroll {
+  flex: 1; overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: var(--border-hi) transparent;
+}
+
+/* ── TOPIC ROW ── */
+.topic-row {
+  display: grid;
+  grid-template-columns: 36px 16px 1fr 52px;
+  align-items: center; gap: 0;
+  padding: 9px 12px 9px 0;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer; background: var(--surface);
+  transition: background .08s; user-select: none;
+}
+.topic-row:hover { background: #F5F7FA; }
+.topic-row.selected { background: #FFF0F5; }
+.topic-row.selected:hover { background: #FFE8F0; }
+
+.tr-score {
+  font-size: 16px; font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center; color: var(--ink-3);
+  flex-shrink: 0; line-height: 1; padding-left: 12px;
+}
+.tr-score.hi  { color: var(--pink); }
+.tr-score.mid { color: var(--amber); }
+.tr-score.lo  { color: var(--blue); }
+
+.tr-ck {
+  width: 14px; height: 14px; border-radius: 3px;
+  border: 1.5px solid var(--border-hi);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 8px; font-weight: 800; color: transparent;
+  flex-shrink: 0; transition: all .1s;
+}
+.topic-row.selected .tr-ck { background: var(--pink); border-color: var(--pink); color: #fff; }
+
+.tr-body { padding: 0 10px; min-width: 0; }
+.tr-title { font-size: 12px; font-weight: 600; color: var(--ink); line-height: 1.42; margin-bottom: 3px; }
+.tr-tags { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.tr-live {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--green); animation: blink 2s ease-in-out infinite;
+  flex-shrink: 0; display: inline-block;
+}
+.tr-badge { font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 3px; }
+.b-google    { background: var(--green-lt);  color: var(--green); }
+.b-exame     { background: var(--amber-lt);  color: var(--amber); }
+.b-meioem    { background: var(--orange-lt); color: var(--orange); }
+.b-infomoney { background: var(--blue-lt);   color: var(--blue); }
+.b-curado    { background: var(--pink-lt);   color: var(--pink); }
+
+.tr-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+.tr-vl { font-size: 9px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
+.tr-vbar { width: 40px; height: 2px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.tr-vfill { height: 100%; border-radius: 2px; }
+
+/* Skeleton */
+.skel-row {
+  display: grid; grid-template-columns: 36px 16px 1fr 52px;
+  align-items: center; padding: 9px 12px 9px 0;
+  border-bottom: 1px solid var(--border); background: var(--surface);
+}
+.skel { background: var(--border); border-radius: 2px; animation: sh 1.3s ease infinite; }
+@keyframes sh { 0%,100%{opacity:.35} 50%{opacity:.7} }
+
+/* ── PREVIEW PANEL ── */
+.preview-panel {
+  background: var(--surface);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.pv-head {
+  padding: 12px 16px 10px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+}
+.pv-label { font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); flex: 1; }
+.pv-badge {
+  font-size: 10px; font-weight: 700; padding: 2px 8px;
+  border-radius: 20px; background: var(--pink-lt); color: var(--pink);
+  border: 1px solid var(--pink-bdr); font-variant-numeric: tabular-nums;
+}
+.pv-nav { display: flex; align-items: center; gap: 2px; }
+.pv-nav-btn {
+  width: 22px; height: 22px; border-radius: var(--r);
+  border: 1px solid var(--border-hi); background: transparent;
+  color: var(--ink-2); font-size: 12px;
+  display: flex; align-items: center; justify-content: center;
+  transition: background .1s;
+}
+.pv-nav-btn:hover { background: var(--bg); }
+.pv-nav-btn:disabled { opacity: .3; pointer-events: none; }
+
+.pv-scroll {
+  flex: 1; overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: var(--border-hi) transparent;
+}
+.pv-empty {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; height: 100%; gap: 12px;
+  padding: 32px; color: var(--ink-3); text-align: center;
+}
+.pv-empty-ico {
+  width: 44px; height: 44px; border-radius: 10px;
+  background: var(--bg); border: 1.5px dashed var(--border-hi);
+  display: flex; align-items: center; justify-content: center; font-size: 20px;
+}
+.pv-empty-h { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.pv-empty-p { font-size: 12px; line-height: 1.6; }
+
+.pv-content { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.pv-topic-tag {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 10px; background: var(--bg);
+  border-radius: var(--r); border: 1px solid var(--border);
+}
+.pv-topic-label { font-size: 10px; font-weight: 600; color: var(--ink-3); letter-spacing: .05em; text-transform: uppercase; }
+.pv-topic-title { font-size: 11px; font-weight: 600; color: var(--ink); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.pv-card { border: 1px solid var(--border); border-radius: var(--r2); overflow: hidden; background: var(--panel); }
+.pv-card-head {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px; background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.pv-card-ico { font-size: 14px; }
+.pv-card-plat { font-size: 11px; font-weight: 700; color: var(--ink); flex: 1; }
+.pv-card-fmt {
+  font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--ink-3); background: var(--bg);
+  padding: 2px 6px; border-radius: 3px; border: 1px solid var(--border);
+}
+.pv-card-body { padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+.pv-hook-label { font-size: 9px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--pink); }
+.pv-hook { font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.6; font-style: italic; }
+.pv-desc-label { font-size: 9px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--pink); margin-top: 2px; }
+.pv-desc { font-size: 12px; color: var(--ink-2); line-height: 1.75; }
+.pv-cta-row {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 10px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--r);
+}
+.pv-cta-icon { font-size: 12px; }
+.pv-cta { font-size: 11px; font-weight: 600; color: var(--pink); flex: 1; line-height: 1.4; }
+
+.pv-more-topics {
+  padding: 8px 12px; background: var(--bg);
+  border-radius: var(--r); border: 1px solid var(--border);
+  font-size: 11px; color: var(--ink-2); font-weight: 500; text-align: center;
+}
+
+/* ── FOOTER ── */
+.pv-footer {
+  padding: 12px 14px; border-top: 1px solid var(--border);
+  background: var(--panel); display: flex; flex-direction: column;
+  gap: 8px; flex-shrink: 0;
+}
+.gen-btn {
+  width: 100%; padding: 10px; border-radius: var(--r2);
+  border: none; background: var(--pink); color: #fff;
+  font-size: 13px; font-weight: 700; letter-spacing: -.01em;
+  transition: opacity .12s, transform .08s;
+}
+.gen-btn:hover { opacity: .88; transform: translateY(-1px); }
+.gen-btn:disabled { background: var(--border-hi); color: var(--ink-3); transform: none; opacity: 1; cursor: not-allowed; }
+.gen-hint { font-size: 11px; color: var(--ink-3); text-align: center; line-height: 1.5; }
+
+/* ── OUTPUT OVERLAY ── */
+.out-overlay {
+  position: fixed; inset: 0;
+  background: rgba(8,10,16,.65); backdrop-filter: blur(6px);
+  z-index: 200; display: flex; align-items: flex-end; justify-content: center;
+}
+.out-overlay[hidden] { display: none !important; }
+.out-sheet {
+  background: var(--surface); border: 1px solid var(--border-hi);
+  border-bottom: none; border-radius: 8px 8px 0 0;
+  width: 100%; max-width: 980px; max-height: 90vh;
+  overflow-y: auto; display: flex; flex-direction: column;
+}
+.out-head {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 20px; border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; background: var(--surface); z-index: 1;
+}
+.out-title { font-size: 14px; font-weight: 700; color: var(--ink); flex: 1; letter-spacing: -.01em; }
+.out-close {
+  width: 26px; height: 26px; border-radius: var(--r);
+  background: var(--bg); border: 1px solid var(--border-hi);
+  color: var(--ink-2); font-size: 12px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background .1s;
+}
+.out-close:hover { background: var(--border); }
+.out-dl {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 700; color: var(--ink-2);
+  background: var(--bg); border: 1px solid var(--border-hi);
+  padding: 4px 11px; border-radius: var(--r);
+  transition: border-color .12s, color .12s;
+}
+.out-dl:hover { border-color: var(--pink); color: var(--pink); }
+.idea-actions { display: flex; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--border); background: var(--surface); }
+.idea-copy-btn {
+  flex: 1; font-size: 11px; font-weight: 600; color: var(--ink-2);
+  background: transparent; border: 1px solid var(--border-hi);
+  border-radius: var(--r); padding: 5px 0;
+  transition: border-color .1s, color .1s, background .1s;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+}
+.idea-copy-btn:hover { border-color: var(--pink); color: var(--pink); background: var(--pink-lt); }
+.idea-copy-btn.copied { border-color: var(--green); color: var(--green); background: var(--green-lt); }
+.out-ctx { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 20px; border-bottom: 1px solid var(--border); }
+.ctx-chip { font-size: 10px; font-weight: 600; padding: 3px 8px; border-radius: 20px; background: var(--bg); color: var(--ink-2); border: 1px solid var(--border-hi); }
+.ctx-chip.pink { background: var(--pink-lt); color: var(--pink); border-color: var(--pink-bdr); }
+.ideas-grid { padding: 16px 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.idea-card { border: 1px solid var(--border); border-radius: var(--r2); overflow: hidden; background: var(--panel); }
+.idea-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.idea-ico { font-size: 14px; }
+.idea-plat { font-size: 11px; font-weight: 700; color: var(--ink); flex: 1; }
+.idea-fmt { font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); background: var(--bg); padding: 2px 6px; border-radius: 3px; border: 1px solid var(--border); }
+.idea-body { padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+.idea-section-label { font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--pink); }
+.idea-hook { font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.55; font-style: italic; }
+.idea-desc { font-size: 11px; color: var(--ink-2); line-height: 1.75; }
+.idea-cta { font-size: 11px; font-weight: 700; color: var(--pink); display: flex; align-items: flex-start; gap: 5px; }
+.idea-cta-label { font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; background: var(--pink); color: #fff; padding: 1px 5px; border-radius: 3px; flex-shrink: 0; margin-top: 1px; }
+.idea-ref { font-size: 10px; color: var(--ink-3); border-top: 1px solid var(--border); padding-top: 8px; }
+.out-regen-wrap { padding: 4px 20px 20px; }
+.out-regen { width: 100%; padding: 9px; border: 1px solid var(--border-hi); border-radius: var(--r); background: transparent; color: var(--ink-2); font-size: 12px; font-weight: 600; transition: border-color .1s, color .1s; }
+.out-regen:hover { border-color: var(--pink); color: var(--pink); }
+
+/* ── EMPTY ── */
+.empty-state { text-align: center; padding: 48px 24px; color: var(--ink-2); }
+.empty-icon { font-size: 24px; margin-bottom: 8px; }
+.empty-h { font-size: 13px; font-weight: 700; color: var(--ink); margin-bottom: 3px; }
+.empty-p { font-size: 12px; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: var(--ink); color: #fff; font-size: 12px; font-weight: 600;
+  padding: 7px 16px; border-radius: 20px; z-index: 300;
+  opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap;
+}
+.toast.show { opacity: 1; }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 800px) {
+  .body { grid-template-columns: 180px 1fr; }
+  .preview-panel { display: none; }
+}
+@media (max-width: 560px) {
+  .body { grid-template-columns: 1fr; }
+  .zone-panel { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="t-brand">
+    <div class="t-logo-sq">S</div>
+    <span class="t-name">Sancho</span>
+  </div>
+  <span class="t-title">Gerador de Conteudo &middot; Wladson Sidney</span>
+  <span class="t-upd" id="last-updated"></span>
+  <button class="t-btn" id="refresh-btn"><span class="spin">&#8635;</span> Atualizar fontes</button>
+</header>
+
+<!-- BODY -->
+<div class="body">
+
+  <!-- 1. ZONES -->
+  <div class="zone-panel">
+    <div class="panel-head">
+      <div class="panel-label">Zona de Genialidade</div>
+      <div class="panel-sub">Selecione o angulo</div>
+    </div>
+    <div class="zones-list" id="zones-list"></div>
+    <hr class="zone-divider">
+    <div class="src-section" id="source-status">
+      <div class="panel-label">Fontes</div>
+      <div class="src-list"></div>
+    </div>
+  </div>
+
+  <!-- 2. TOPICS -->
+  <div class="topics-panel">
+    <div class="filter-row" id="source-filter">
+      <button class="f-btn active" data-filter="all">Todos</button>
+      <button class="f-btn" data-filter="google">Google Trends</button>
+      <button class="f-btn" data-filter="portais">Portais</button>
+      <button class="f-btn" data-filter="curado">Curado</button>
+    </div>
+    <div class="topics-meta">
+      <span class="tm-count" id="topic-count">...</span>
+      <span class="tm-sel" id="sel-count" style="display:none"></span>
+    </div>
+    <div class="topics-scroll">
+      <div id="topics-grid"></div>
+    </div>
+  </div>
+
+  <!-- 3. PREVIEW -->
+  <div class="preview-panel">
+    <div class="pv-head">
+      <span class="pv-label">Previa gerada</span>
+      <span class="pv-badge" id="pv-badge" hidden>1 de 1</span>
+      <div class="pv-nav">
+        <button class="pv-nav-btn" id="pv-prev">&#8249;</button>
+        <button class="pv-nav-btn" id="pv-next">&#8250;</button>
+      </div>
+    </div>
+    <div class="pv-scroll" id="pv-scroll">
+      <div class="pv-empty" id="pv-empty">
+        <div class="pv-empty-ico">&#10022;</div>
+        <div class="pv-empty-h">Nenhuma selecao</div>
+        <div class="pv-empty-p">Escolha uma zona a esquerda e clique em um topico para ver a previa do conteudo.</div>
+      </div>
+      <div class="pv-content" id="pv-content" style="display:none"></div>
+    </div>
+    <div class="pv-footer">
+      <button class="gen-btn" id="gen-btn" disabled>Gerar todas as ideias</button>
+      <div class="gen-hint" id="gen-hint">Selecione uma zona e ao menos um topico</div>
+    </div>
+  </div>
+
+</div><!-- .body -->
+</div><!-- .app -->
+
+<!-- OUTPUT OVERLAY -->
+<div class="out-overlay" id="out-overlay" hidden>
+  <div class="out-sheet">
+    <div class="out-head">
+      <div class="out-title">Roteiros gerados</div>
+      <button class="out-dl" id="out-dl">&#8659; Baixar todos</button>
+      <button class="out-close" id="out-close">&#10005;</button>
+    </div>
+    <div class="out-ctx" id="out-ctx"></div>
+    <div class="ideas-grid" id="ideas-grid"></div>
+    <div class="out-regen-wrap">
+      <button class="out-regen" id="out-regen">&#8635; Gerar novas variacoes</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const ZONES = [
+  { id:'carreiras',    label:'Gestao de Carreiras',       icon:'💼', count:0 },
+  { id:'visibilidade', label:'Visibilidade Profissional',  icon:'👁', count:0 },
+  { id:'decisores',    label:'Acesso a Decisores',         icon:'🔑', count:0 },
+  { id:'networking',   label:'Networking Estrategico',     icon:'🤝', count:0 },
+  { id:'marca',        label:'Marca Profissional',          icon:'⭐', count:0 },
+  { id:'lideranca',    label:'Lideranca e Talentos',        icon:'🏆', count:0 },
+];
+const ZONE_KW = {
+  carreiras:    ['carreira','emprego','trabalho','mercado de trabalho','recolocacao','vaga','contratar','recrutamento','curriculo','entrevista','profissional','salario','promocao'],
+  visibilidade: ['visibilidade','reconhecimento','linkedin','pessoal','influencia','autoridade','reputacao','notoriedade','destaque','aparecer','presenca','competente','talentoso'],
+  decisores:    ['lideranca','executivo','ceo','diretor','gestor','c-level','tomada de decisao','board','estrategia','corporativo','empresa','negocios','empreendedor'],
+  networking:   ['networking','rede de contatos','conexao','evento','parceria','relacao','relacionamento','comunidade','mentoria','ecossistema'],
+  marca:        ['marca pessoal','branding pessoal','personal branding','identidade','portfolio','storytelling','narrativa','comunicacao','imagem','posicionamento','pitch'],
+  lideranca:    ['talento','competencia','habilidade','soft skill','hard skill','desenvolvimento','treinamento','capacitacao','gestao de pessoas','equipe','time','colaborador','cultura'],
+};
+const CURATED = [
+  // Carreiras
+  { title:'Personal branding sem autopromoção: o paradoxo que vira viral',           source:'curado', tags:['marca pessoal','autoridade'],      zone:'marca',        virality:95, live:false },
+  { title:'Empreendedor invisivel: competentes que o mercado ainda nao descobriu',    source:'curado', tags:['visibilidade','carreira'],         zone:'visibilidade',  virality:91, live:false },
+  { title:'Como chegar ate quem decide sem parecer desesperado',                      source:'curado', tags:['decisores','acesso'],              zone:'decisores',     virality:89, live:false },
+  { title:'O erro de networking que profissionais serios cometem todo dia',            source:'curado', tags:['networking','erro'],               zone:'networking',    virality:87, live:false },
+  { title:'Recolocacao em 2026: o que mudou e o que ainda ninguem te contou',         source:'curado', tags:['recolocacao','carreira'],          zone:'carreiras',     virality:90, live:false },
+  { title:'LinkedIn virou vitrine. Mas quem realmente converte?',                     source:'curado', tags:['linkedin','conversao'],            zone:'visibilidade',  virality:88, live:false },
+  { title:'Gestao de talentos que as empresas querem mas raramente encontram',         source:'curado', tags:['talentos','gestao'],               zone:'lideranca',     virality:82, live:false },
+  { title:'Por que profissionais competentes perdem para os bem relacionados',         source:'curado', tags:['competencia','rede'],              zone:'networking',    virality:93, live:false },
+  { title:'O capital social que ninguem te ensina na faculdade',                      source:'curado', tags:['capital social','aprendizado'],    zone:'carreiras',     virality:85, live:false },
+  { title:'Marca pessoal para quem odeia se vender',                                  source:'curado', tags:['marca','introvertido'],            zone:'marca',         virality:92, live:false },
+  // IA e futuro do trabalho
+  { title:'IA eliminou a vaga. Mas criou outra. Voce sabe qual e qual?',               source:'curado', tags:['IA','futuro do trabalho'],         zone:'carreiras',     virality:97, live:false },
+  { title:'ChatGPT no curriculo: o que recrutadores realmente pensam',                 source:'curado', tags:['IA','recrutamento'],               zone:'carreiras',     virality:94, live:false },
+  { title:'O que a IA nao consegue fazer: e exatamente o que o mercado vai pagar mais',source:'curado', tags:['IA','habilidades'],               zone:'carreiras',     virality:96, live:false },
+  { title:'IA no recrutamento: o algoritmo que decide quem chega na entrevista',       source:'curado', tags:['IA','processo seletivo'],          zone:'decisores',     virality:91, live:false },
+  // Modelos de trabalho
+  { title:'Volta ao escritorio: quem ganhou e quem perdeu nessa guerra',               source:'curado', tags:['trabalho remoto','presencial'],    zone:'lideranca',     virality:95, live:false },
+  { title:'Home office acabou? O que os numeros realmente mostram',                    source:'curado', tags:['home office','mercado'],           zone:'carreiras',     virality:93, live:false },
+  { title:'Semana de 4 dias: as empresas que testaram e nunca mais voltaram atras',    source:'curado', tags:['produtividade','modelo de trabalho'],zone:'lideranca',   virality:92, live:false },
+  { title:'CLT vs PJ em 2026: o calculo que a maioria faz completamente errado',       source:'curado', tags:['CLT','PJ','carreira'],             zone:'carreiras',     virality:96, live:false },
+  // Comportamento profissional viral
+  { title:'Quiet hiring: empresa pedindo mais sem prometer nada em troca',             source:'curado', tags:['quiet hiring','gestao'],           zone:'lideranca',     virality:94, live:false },
+  { title:'Micro-quit: o talento que ficou no corpo mas ja foi na cabeca',             source:'curado', tags:['desengajamento','retencao'],       zone:'lideranca',     virality:96, live:false },
+  { title:'Ghosting de empresa em processo seletivo: o que isso diz sobre a cultura',  source:'curado', tags:['recrutamento','cultura'],          zone:'carreiras',     virality:93, live:false },
+  { title:'Layoffs em big tech e o que isso muda no seu mercado agora',                source:'curado', tags:['demissoes','big tech'],            zone:'carreiras',     virality:95, live:false },
+  { title:'Burnout executivo: os sinais que a lideranca ignora ate ser tarde demais',  source:'curado', tags:['burnout','lideranca'],             zone:'lideranca',     virality:94, live:false },
+  // Geracoes e cultura
+  { title:'Geracao Z no corporativo: o que lider precisa entender antes que seja tarde',source:'curado', tags:['geracoes','lideranca'],           zone:'lideranca',     virality:95, live:false },
+  { title:'Por que jovens talentos ficam seis meses e vao embora',                     source:'curado', tags:['retencao','geracoes'],             zone:'lideranca',     virality:93, live:false },
+  { title:'Millennials chegando ao C-level: o que muda na cultura das empresas',       source:'curado', tags:['millennials','lideranca'],         zone:'lideranca',     virality:88, live:false },
+  // Visibilidade e marca
+  { title:'Por que executivos de alto nivel estao indo pro TikTok agora',              source:'curado', tags:['TikTok','executive branding'],      zone:'visibilidade',  virality:97, live:false },
+  { title:'Executive branding: quando o lider vira o maior ativo de comunicacao da empresa',source:'curado',tags:['branding executivo'],         zone:'marca',         virality:91, live:false },
+  { title:'O profissional que virou referencia sem postar todo dia',                   source:'curado', tags:['autoridade','consistencia'],       zone:'visibilidade',  virality:92, live:false },
+  { title:'Salary transparency: quando a empresa mostra o salario na vaga e o que muda',source:'curado',tags:['salario','transparencia'],        zone:'carreiras',     virality:96, live:false },
+  // Acesso e networking
+  { title:'Nepotismo disfarçado de cultura: o que ninguem fala sobre quem realmente sobe',source:'curado',tags:['nepotismo','carreira'],         zone:'networking',    virality:97, live:false },
+  { title:'Como profissionais top constroem suas redes sem ir em evento nenhum',       source:'curado', tags:['networking','estrategia'],         zone:'networking',    virality:91, live:false },
+  { title:'O CEO contrata assim: o processo que ninguem te mostra',                    source:'curado', tags:['CEO','contratacao'],               zone:'decisores',     virality:93, live:false },
+  { title:'Reputacao digital vs reputacao real: qual pesa mais na contratacao hoje',   source:'curado', tags:['reputacao','digital'],             zone:'marca',         virality:90, live:false },
+];
+const SOURCE_META = {
+  'google-trends-br': { label:'Google Trends BR', badgeCls:'b-google',    badge:'Trends',   filter:'google'  },
+  'exame-carreira':   { label:'Exame Carreira',   badgeCls:'b-exame',     badge:'Exame',    filter:'portais' },
+  'meioemensagem':    { label:'Meio e Mensagem',  badgeCls:'b-meioem',    badge:'M&M',      filter:'portais' },
+  'infomoney':        { label:'InfoMoney',         badgeCls:'b-infomoney', badge:'InfoMoney',filter:'portais' },
+  'curado':           { label:'Curado Sancho',     badgeCls:'b-curado',    badge:'Sancho',   filter:'curado'  },
+};
+const RSS2JSON='https://api.rss2json.com/v1/api.json?rss_url=';
+const SOURCES=[
+  { id:'google-trends-br',label:'Google Trends BR',filter:'google',
+    url:RSS2JSON+encodeURIComponent('https://trends.google.com/trends/trendingsearches/daily/rss?geo=BR'),
+    parse:items=>items.map((it,i)=>({title:clean(it.title),tags:tagsFromDesc(it.description||''),viralityBase:Math.max(70,98-i*2),source:'google-trends-br',live:true,link:it.link}))},
+  { id:'exame-carreira',label:'Exame Carreira',filter:'portais',
+    url:RSS2JSON+encodeURIComponent('https://exame.com/feed/'),
+    parse:items=>items.filter(i=>has(i.title,['carreira','mercado','emprego','trabalho','empreendedor','talento','lideranca','executivo'])).slice(0,8).map(it=>({title:clean(it.title),tags:guessTagsFromTitle(it.title),viralityBase:75+rnd(12),source:'exame-carreira',live:true,link:it.link}))},
+  { id:'meioemensagem',label:'Meio e Mensagem',filter:'portais',
+    url:RSS2JSON+encodeURIComponent('https://www.meioemensagem.com.br/feed/'),
+    parse:items=>items.filter(i=>has(i.title,['marca','comunicacao','branding','marketing','carreira','influencia','reputacao'])).slice(0,6).map(it=>({title:clean(it.title),tags:guessTagsFromTitle(it.title),viralityBase:72+rnd(10),source:'meioemensagem',live:true,link:it.link}))},
+  { id:'infomoney',label:'InfoMoney',filter:'portais',
+    url:RSS2JSON+encodeURIComponent('https://www.infomoney.com.br/feed/'),
+    parse:items=>items.filter(i=>has(i.title,['carreira','emprego','salario','empresa','trabalho','mercado','gestao'])).slice(0,6).map(it=>({title:clean(it.title),tags:guessTagsFromTitle(it.title),viralityBase:70+rnd(12),source:'infomoney',live:true,link:it.link}))},
+];
+const TEMPLATES={
+  carreiras:[
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 60s',
+     abertura:t=>`Semana passada eu estava numa reuniao com o time de RH de uma empresa grande. Do lado de fora esperava um profissional que eu conheço. Competente. Experiente. Seis meses de curriculo nao aberto. Dai vi "${t.slice(0,45)}" virar manchete. E pensei: sim. E exatamente assim que funciona.`,
+     desenvolvimento:()=>`Eu passei anos acreditando que carreira era meritocracia. Ate o dia que vi uma promocao ir pra quem eu sabia que era inferior ao profissional preterido. Fui questionar. A resposta foi vaga. Mas eu entendi o que estava por baixo: o jogo nao era sobre quem era melhor. Era sobre quem ocupava espaco na cabeca de quem decide. Isso nao e injustica. E a mecanica. E quando eu entendi a mecanica, parei de reclamar dela e comecei a usa-la a favor de quem o sistema havia decidido ignorar.`,
+     provocacao:()=>`Voce ainda acredita que trabalhar bem e suficiente pra chegar onde voce merece? Eu tambem acreditava. E essa crenca me custou anos que nao voltam.`,
+     cta:'Me segue. Porque eu conto o que o sistema prefere que voce nunca descubra.'},
+    {platform:'LinkedIn',icon:'💼',format:'Texto Nativo',
+     abertura:t=>`"${t.slice(0,55)}" entrou no debate essa semana. Todo mundo comentou. Eu fiquei olhando pro debate pensando: ninguem esta vendo o buraco embaixo da discussao.`,
+     desenvolvimento:()=>`Eu conheço uma profissional que tinha mais resultado do que qualquer pessoa na sala onde estava sendo avaliada. Sabia mais. Entregava mais. Tinha cases melhores. Nao foi promovida. Fui investigar. A resposta do gestor foi: "ela e otima, mas nao aparece". Tres palavras que destruiram anos de trabalho. E o mais cruel: nao era avaliacao injusta. Era diagnostico preciso. Ela era real. Mas invisivel. E invisivel no mercado e sinonimo de inexistente, independente de quanto voce entrega.`,
+     provocacao:()=>`O mercado nao te odeia. O mercado simplesmente nao sabe que voce existe. Essa e uma distincao que muda tudo, inclusive o que voce precisa fazer amanha.`,
+     cta:'Comenta aqui: voce se reconhece nessa historia? Sem filtro, sem julgamento.'},
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 45s',
+     abertura:t=>`"${t.slice(0,50)}" tomou a internet. Me fez lembrar de uma conversa que nunca esqueci. Um profissional me disse: "Wladson, eu sou o melhor no que faco. E isso nao mudou nada na minha carreira por anos." Ele estava certo. Nas duas partes da frase.`,
+     desenvolvimento:()=>`Ha uma mentira bem intencionada que ensinaram pra gente: trabalhe duro, seja o melhor, e o sucesso aparece. Eu ouvi isso. Acreditei nisso. E vi o suficiente de perto pra saber que e incompleto. Ser o melhor e necessario. Nunca foi suficiente. O mercado nao tem olhos. Ele responde ao que aparece na frente dele. Quem entende isso mais cedo paga um preco menor.`,
+     provocacao:()=>`Quantos anos voce ja perdeu esperando ser notado pelo que faz?`,
+     cta:'Chega de esperar ser descoberto. Me segue que eu te mostro outro caminho.'},
+  ],
+  visibilidade:[
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 45s',
+     abertura:t=>`Faz uns tres anos, um profissional me procurou com um problema que eu ouço toda semana. Ele disse: "meu chefe sabe que eu sou bom. Meu time sabe. Mas ninguem mais sabe." Vi "${t.slice(0,45)}" viralizando e pensei: esse cara e o retrato.`,
+     desenvolvimento:()=>`Ele nao era modesto. Era invisivel por design. O sistema corporativo recompensa quem entrega internamente e raramente cria espaco pra esse profissional aparecer fora das quatro paredes da empresa. Eu sempre achei isso criminoso. Nao como metafora. Empresa que nao quer que seu melhor talento apareça fora dela esta, na pratica, mantendo esse talento refem. E talento que nao sabe que esta refem nao escapa.`,
+     provocacao:()=>`Voce esta sendo retido ou esta sendo protegido? Ha uma diferenca enorme. E voce precisa saber qual e qual.`,
+     cta:'Me segue. Porque vou te ensinar a sair sem que ninguem perceba que a gaiola existia.'},
+    {platform:'LinkedIn',icon:'💼',format:'Texto Nativo',
+     abertura:t=>`"${t.slice(0,55)}" circulou essa semana. Me lembrou de um jantar com executivos onde um deles disse algo que eu nunca mais esqueci. Era uma frase simples. E mudou como eu enxergo tudo.`,
+     desenvolvimento:()=>`Ele disse: "o pior investimento que uma empresa pode fazer e ter um talento incrivel que ninguem fora dela conhece." Na hora concordei. Depois pensei mais. E percebi que ele estava errado, mas pela metade. O pior investimento nao e da empresa. E do profissional que nao sabe que precisa ser conhecido fora da empresa. Porque o executivo pensava pela perspectiva da organizacao. Eu penso pela perspectiva do profissional. E essas perspectivas raramente se encontram. Ate que e tarde.`,
+     provocacao:()=>`Sua empresa nao tem interesse em te tornar visivel no mercado. Ela tem interesse em te manter valioso pra ela. Voce sabe a diferenca entre essas duas coisas?`,
+     cta:'Me conta: sua empresa investe na sua visibilidade externa ou so na sua produtividade interna?'},
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 60s',
+     abertura:t=>`"${t.slice(0,45)}" virou conversa. E toda vez que isso acontece, eu penso no Marcos. Nao vou dar o sobrenome. Mas um dos profissionais mais completos que ja vi. Invisivel para o mercado inteiro.`,
+     desenvolvimento:()=>`O Marcos resolvia problema que ninguem mais resolvia. Construia relacionamento com naturalidade. Tinha a rara combinacao de tecnico e humano que o mercado diz que quer mas raramente encontra. Eu o encontrei numa indicacao de terceiro. Quando perguntei por que nao havia aparecido antes, ele disse: "nunca achei que isso era necessario." Trabalhei com ele por seis meses. No final, tres propostas chegaram em sequencia. Nenhuma ele foi buscar. Todas chegaram porque eu coloquei o nome dele nas conversas certas.`,
+     provocacao:()=>`Voce tem um Marcos dentro de voce. A pergunta e: tem alguem colocando o seu nome nas conversas certas quando voce nao esta na sala?`,
+     cta:'Se a resposta e nao, eu preciso te conhecer. Me manda mensagem.'},
+  ],
+  decisores:[
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 60s',
+     abertura:t=>`Uma vez eu acompanhei uma profissional tentando chegar num CEO por tres meses. Mensagens no LinkedIn. Email. Indicacao por conexao em comum. Nada. Dai vi "${t.slice(0,40)}" virar manchete e ri. Porque a historia dela explica tudo sobre como esse jogo realmente funciona.`,
+     desenvolvimento:()=>`O problema dela nao era a abordagem. Era a ordem. Ela tentava acessar o decisor antes de existir no ecossistema dele. Decisor nao responde a quem chega do nada, por melhor que seja a mensagem. Decisor responde a quem ja existe no circulo de confianca dele, ou a quem foi apresentado por quem esta nesse circulo. A diferenca entre entrar por confianca e entrar a frio e a diferenca entre uma conversa que vira parceria e um email que vai pra lixeira sem ser aberto.`,
+     provocacao:()=>`Voce esta tentando chegar em quem decide pela porta da frente. Mas essa porta nao e pra todo mundo. Tem uma porta lateral que poucos sabem que existe.`,
+     cta:'Comenta ACESSO aqui que eu te conto como essa porta funciona na pratica.'},
+    {platform:'LinkedIn',icon:'💼',format:'Texto Nativo',
+     abertura:t=>`"${t.slice(0,55)}" foi pauta essa semana. Eu li e tive vontade de contar uma historia que nao conto pra todo mundo. Sobre como eu cheguei em um dos decisores mais inacessiveis que ja encontrei.`,
+     desenvolvimento:()=>`Nao foi pelo LinkedIn. Nao foi por evento. Foi por uma cadeia de tres pessoas que eu havia construido ao longo de dezoito meses. Uma pessoa confiava em mim. Essa pessoa conhecia alguem que conhecia o decisor. Quando o meu nome chegou, ele ja tinha contexto. Ja sabia quem eu era antes de eu aparecer. A reuniao durou quarenta minutos. Virou parceria. O que me levou dezoito meses nao foi sorte. Foi construcao deliberada de ecossistema. Isso tem metodo. Mas o metodo comeca muito antes da hora que voce quer o acesso.`,
+     provocacao:()=>`Voce esta construindo o ecossistema agora, antes de precisar dele? Ou so vai pensar nisso quando a urgencia aparecer?`,
+     cta:'Quer entender como construir esse caminho? Me manda mensagem. Conversa real, sem pitch.'},
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 45s',
+     abertura:t=>`"${t.slice(0,45)}" virou tema. Me fez pensar num erro que eu cometi no comeco da minha trajetoria e que vi se repetir dezenas de vezes nos profissionais que atendo.`,
+     desenvolvimento:()=>`Eu achava que acessar decisores era questao de coragem. De chegar e se apresentar bem. Mandava mensagens cuidadosas. Preparava abordagens. E nada. Ate que alguem me disse uma coisa que mudou tudo: "voce nao chega ao decisor. Voce e apresentado ao decisor." Essa frase custou anos pra eu entender de verdade. Porque apresentado nao e so ter alguem que te menciona. E ter alguem que coloca o peso da propria credibilidade no seu nome. E pra isso, voce precisa ter construido algo que vale esse peso.`,
+     provocacao:()=>`Alguem colocaria a propria reputacao em jogo pra te apresentar a um decisor hoje? Essa pergunta vale mais do que qualquer curriculo.`,
+     cta:'Me segue. Porque esse e o jogo que eu ensino.'},
+  ],
+  networking:[
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 45s',
+     abertura:t=>`Numa quinta-feira de manha, recebi uma mensagem de um profissional que eu havia encontrado num evento dois anos antes. Ele tinha uma oportunidade incrivel. Pensou em mim. Dai vi "${t.slice(0,40)}" virar assunto. E pensei: e assim que deveria funcionar. Mas quase nunca e.`,
+     desenvolvimento:()=>`A maioria das pessoas trata networking como coleta de contatos. Vai no evento, pega o cartao, adiciona no LinkedIn, e espera que algum dia aquilo sirva pra alguma coisa. Rede de verdade e outra coisa. E quando uma oportunidade surge, a primeira pessoa que vem a mente de alguem e voce. Nao porque voce pediu pra ser lembrado. Mas porque voce construiu presenca suficiente pra ocupar espaco na cabeca de alguem sem estar la.`,
+     provocacao:()=>`Quantas pessoas pensariam em voce espontaneamente quando surgir a oportunidade perfeita pra voce? Esse numero e o tamanho real da sua rede. O resto e lista de contatos.`,
+     cta:'Marca alguem que precisa ouvir isso antes do proximo evento de networking.'},
+    {platform:'LinkedIn',icon:'💼',format:'Texto Nativo',
+     abertura:t=>`"${t.slice(0,50)}" virou tema. Me fez lembrar de algo que aprendi da pior forma possivel sobre como relacionamentos profissionais realmente funcionam.`,
+     desenvolvimento:()=>`Eu passei os primeiros anos da minha trajetoria construindo uma rede que eu achava que era poderosa. Tinha centenas de contatos. Participava de eventos. Me apresentava bem. Ate que precisei de algo e descobri que tinha conhecidos, nao rede. A diferenca aparece exatamente quando voce precisa. Rede e o conjunto de pessoas que trabalha por voce quando voce nao esta na sala. Que te indica antes de voce pedir. Que coloca o seu nome em conversas que voce nunca vai saber que aconteceram. Isso nao se constroi em evento. Se constroi em anos de presenca genuina sem agenda imediata.`,
+     provocacao:()=>`Quando foi a ultima vez que voce fez algo por alguem da sua rede sem esperar nada em troca? A resposta a essa pergunta explica muito sobre o tamanho real da sua rede.`,
+     cta:'Me conta: sua rede trabalha por voce quando voce nao esta presente?'},
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 60s',
+     abertura:t=>`"${t.slice(0,45)}" entrou em cena essa semana. E me fez querer contar a historia de como uma unica conversa no lugar certo mudou a trajetoria de um profissional que eu acompanho ha anos.`,
+     desenvolvimento:()=>`Ele tinha resultado. Tinha historia. Tinha tudo que o mercado diz que quer. Mas estava preso num circulo de pessoas que ja o conheciam. Sem expansao. Sem novas portas. Passamos quatro meses construindo presenca fora do circulo dele. Nao com posts virais. Nao com estrategia mirabolante. Com conexoes especificas, deliberadas, feitas com cuidado. Um nome aqui. Uma apresentacao ali. Uma reuniao que virou outra reuniao. Nove meses depois, ele estava num board que nem sabia que existia.`,
+     provocacao:()=>`O proximo nivel da sua carreira nao esta dentro do circulo de pessoas que ja te conhecem. Esta fora dele. Voce esta expandindo esse circulo ou so aprofundando o que ja tem?`,
+     cta:'Me segue que eu te mostro como expandir sem perder o que ja construiu.'},
+  ],
+  marca:[
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 60s',
+     abertura:t=>`Certa vez, num processo seletivo que acompanhei de perto, dois candidatos chegaram na final. Competencia tecnica equivalente. Trajetoria equivalente. Resultado equivalente. Dai vi "${t.slice(0,40)}" virar discussao. E pensei: sei exatamente o que decidiu aquela vaga.`,
+     desenvolvimento:()=>`Um dos candidatos tinha uma narrativa. Sabia exatamente o que representava, pra quem, e por que aquilo importava. O outro era excelente, mas generico. Quando perguntado sobre si mesmo, falava cargo e empresa. Quando perguntado sobre visao, falava sobre o mercado em geral. Nao havia nada de especifico, de proprio, de inesquecivel. A vaga foi pro primeiro. Nao porque era melhor tecnicamente. Porque era mais claro sobre quem era. Clareza de marca e uma vantagem competitiva que nenhuma formacao substitui.`,
+     provocacao:()=>`Se alguem que acabou de te conhecer tivesse que te apresentar pra um decisor amanha, o que essa pessoa diria? Essa resposta e a sua marca profissional real, nao a que voce acha que tem.`,
+     cta:'Me segue. Porque construir essa clareza e o que eu faco com profissionais que o mercado ainda nao sabe que existem.'},
+    {platform:'LinkedIn',icon:'💼',format:'Texto Nativo',
+     abertura:t=>`"${t.slice(0,55)}" foi pauta. Me fez pensar numa pergunta que eu faco pra todo profissional que atendo no primeiro encontro. Ninguem responde do jeito que eu espero.`,
+     desenvolvimento:()=>`A pergunta e simples: como voce e percebido no mercado fora da sua empresa? A maioria das respostas e "acho que como bom tecnicamente" ou "como alguem serio". Acho. Acho. Nao sabe. E essa incerteza nao e modestia. E ausencia de marca. Marca profissional nao e o que voce diz que e. E o que fica na cabeca de quem te encontra. E voce pode deixar esse processo acontecer ao acaso, que e o que a maioria faz, ou pode construir deliberadamente o que fica. A diferenca entre esses dois caminhos se chama trajetoria.`,
+     provocacao:()=>`Voce esta deixando o mercado construir a sua marca ou voce esta construindo ela primeiro e entregando essa versao pro mercado?`,
+     cta:'Uma pergunta: em uma frase, como voce descreveria sua marca profissional hoje? Escreve aqui. Vou ler e responder.'},
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 45s',
+     abertura:t=>`"${t.slice(0,45)}" viralizou. Me fez pensar num profissional que atendi que tinha tudo. Resultado, historia, referencias. E estava sendo preterido sistematicamente. Quando entendi o problema, quase nao acreditei que era tao simples.`,
+     desenvolvimento:()=>`O problema dele nao era competencia. Era descricao. Toda vez que alguem perguntava o que ele fazia, ele respondia com o cargo. Gerente de projetos. Coordenador de operacoes. Titulos que descrevem funcao, nao valor. Quando trabalhamos juntos pra mudar isso, ele parou de dizer o que era e comecou a dizer o que resolvia. Uma frase diferente. O mesmo profissional. Em seis meses, ele recebeu mais oportunidades do que nos dois anos anteriores somados.`,
+     provocacao:()=>`Voce apresenta seu cargo ou o problema que voce resolve? Essa diferenca pode ser a razao pela qual as oportunidades certas nao chegam ate voce.`,
+     cta:'Me segue que eu te mostro como reescrever essa narrativa.'},
+  ],
+  lideranca:[
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 60s',
+     abertura:t=>`Um gestor me ligou desesperado numa segunda-feira de manha. Tinha perdido o segundo talento em tres meses. Nao entendia por que. Vi "${t.slice(0,40)}" virar manchete no mesmo dia. E pensei: a historia dele e a historia de toda empresa que ainda nao entendeu como retencao funciona de verdade.`,
+     desenvolvimento:()=>`Fui investigar o que havia acontecido com os dois profissionais que sairam. Conversei com cada um. A historia era a mesma nos dois casos. Eles entregavam. Cresciam internamente. Eram reconhecidos pelo gestor imediato. Mas eram invisíveis para o resto da organizacao. Nao chegavam nas reunioes estrategicas. Nao tinham acesso a quem decide. Nao viam perspectiva de crescimento fora do seu setor. Um dia chegou uma proposta de fora que enxergou o que a empresa nao soube mostrar que tinha. E eles foram.`,
+     provocacao:()=>`Retencao nao e salario. E perspectiva visivel. E o profissional enxergar que o crescimento dentro da empresa e possivel, nao so prometido.`,
+     cta:'Compartilha com um lider que esta perdendo pessoas sem entender por que.'},
+    {platform:'LinkedIn',icon:'💼',format:'Texto para Gestores',
+     abertura:t=>`"${t.slice(0,55)}" entrou na pauta. Me fez querer contar algo que raramente falo em publico sobre o que acontece por dentro das organizacoes que mais perdem talentos.`,
+     desenvolvimento:()=>`Nessas organizacoes, o gestor conhece os melhores do time. Sabe quem entrega. Sabe quem tem potencial. Mas esse conhecimento fica guardado. Nao chega nos boards. Nao alcanca os decisores que poderiam abrir portas pra esse profissional. E o talento cresce num silo invisivel. Excelente no seu espaco. Desconhecido fora dele. Ate que alguem de fora enxerga o que a empresa nao soube apresentar. Ai e tarde. E o talento vai. E a empresa fica com a pergunta que deveria ter feito antes: por que nao criei visibilidade pra esse profissional enquanto tinha a chance?`,
+     provocacao:()=>`Quem sao os tres profissionais mais talentosos do seu time agora? Eles sabem que voce pensa isso? Eles tem visibilidade fora do setor deles?`,
+     cta:'Voce ja perdeu um talento que so entendeu o tamanho da perda depois que foi? Me conta.'},
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 45s',
+     abertura:t=>`"${t.slice(0,45)}" virou pauta. Eu li e fui direto pra uma conversa que tive com uma jovem lider que me ensinou algo que eu nao esperava aprender naquele dia.`,
+     desenvolvimento:()=>`Ela tinha assumido um time com dois profissionais incriveis que estavam a ponto de pedir demissao. Eu esperava que ela me perguntasse como reter. Em vez disso, ela perguntou: "como eu crio visibilidade pra eles dentro da organizacao?" Essa pergunta muda tudo. Porque ela entendeu que retencao nao e sobre segurar. E sobre abrir. Sobre criar caminhos. Sobre fazer o talento enxergar futuro onde antes so havia presente. Nos proximos oito meses, os dois foram promovidos. Nenhum pediu nada. Os dois foram encontrados.`,
+     provocacao:()=>`Voce esta gerenciando o talento do seu time ou esta criando condicoes pra ele crescer alem de voce? Ha uma diferenca que define que tipo de lider voce e.`,
+     cta:'Me segue se voce quer ser o lider que o talento nao quer deixar.'},
+  ],
+};
+     desenvolvimento:()=>`Olha, vou te contar uma coisa que ninguem te conta no curso de carreira. O mercado nao e uma meritrocracia. E uma... como eu chamo isso... uma "visibilitocracia". Quem aparece, ganha. Quem nao aparece, fica esperando. Eu converso toda semana com gente que entrega mais do que noventa por cento do mercado. Resultado de verdade. Historia de verdade. E ai eu pergunto: quem sabe disso alem do seu chefe imediato? E vem aquele silencio que vale mais do que qualquer resposta. Porque o silencio confirma tudo.`,
+     provocacao:()=>`O mercado vai la te descobrir no seu cantinho? Ele ta ocupado demais reconhecendo quem ja aparece na frente dele. Isso nao e injustica. E o jogo.`,
+     cta:'Se voce e um "talento de gaveta", me segue. Porque tirar talento de gaveta e literalmente o que eu faco todo dia.'},
+    {platform:'LinkedIn',icon:'💼',format:'Texto Nativo',
+     abertura:t=>`"${t.slice(0,60)}" foi o assunto da semana. Eu li. Pensei. E percebi que todo mundo debateu o tema errado, de novo.`,
+     desenvolvimento:()=>`Vou ser honesto com voce, com aquela honestidade que so cearense entrega sem pedir descul... tudo bem, sem cerimonia mesmo. O profissional que mais cresce raramente e o mais preparado. E o mais lembrado. Ha uma diferenca gigante entre esses dois e quase ninguem fala sobre ela. O mais preparado estuda, se especializa, entrega acima da media. Ai espera. O mais lembrado faz tudo isso e ainda garante que as pessoas certas saibam. Um e disciplina. O outro e estrategia. E voce pode ter os dois. Mas se escolher so um... escolha o segundo.`,
+     provocacao:()=>`Qual e o tamanho da sua carreira fora do circulo de pessoas que ja te conhecem? Esse numero e a sua resposta honesta sobre onde voce realmente esta.`,
+     cta:'Comenta aqui: de 0 a 10, como esta a sua visibilidade no mercado? Sem mentira, ninguem ta te julgando.'},
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 45s',
+     abertura:t=>`"${t.slice(0,50)}" tomou tudo essa semana. E eu aqui pensando: isso e um mapa perfeito de por que gente boa fica parada ha anos no mesmo lugar.`,
+     desenvolvimento:()=>`Sabe aquele profissional que todo mundo no trabalho ama? Que resolve tudo, que entrega sempre, que o time nao vive sem? Esse. Esse e o que mais me preocupa. Porque ele esta tao ocupado entregando que esqueceu de aparecer. E ai a promocao foi pra outro. A indicacao foi pra outro. A oportunidade foi pra outro. Nao porque o outro era melhor. Mas porque o outro era mais lembrado. E lembrado nao e sorte. E escolha.`,
+     provocacao:()=>`Ser indispensavel dentro da empresa e bom. Ser desconhecido fora dela e perigoso. Sao duas coisas que podem coexistir. E quando coexistem, uma delas vai ganhar. Adivinha qual.`,
+     cta:'Me segue se voce quer parar de ser o melhor segredo do mercado.'},
+  ],
+  visibilidade:[
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 45s',
+     abertura:t=>`"${t.slice(0,50)}" viralizou. Eu olhei e ri. Sabe por que? Porque esse assunto inteiro e sobre a "sindrome do competente invisivel". E isso e uma epidemia que ninguem quer admitir.`,
+     desenvolvimento:()=>`Vou te fazer um teste rapido. Se uma vaga incrivel abrisse hoje, na empresa dos seus sonhos, com o salario que voce merece de verdade... voce seria lembrado? Nao contratado ainda, so lembrado. Porque tem um passo antes da contratacao que a maioria ignora: o passo de estar na cabeca de quem indica. E pra estar na cabeca de alguem, voce precisa aparecer antes que a vaga apareça. Nao no momento em que a vaga aparece. Antes.`,
+     provocacao:()=>`Visibilidade nao e sobre ego, nao. E sobre nao deixar que alguem menos capaz do que voce ocupe o espaco que e seu por direito. Agora, se voce acha que isso e arrogancia... bom, entao continuamos esperando ser descoberto.`,
+     cta:'Salva esse video. Quando bater aquela sensacao de "sou bom mas ninguem ve", volta aqui. E me chama.'},
+    {platform:'LinkedIn',icon:'💼',format:'Texto Nativo',
+     abertura:t=>`Vi "${t.slice(0,55)}" circular essa semana. Passei o dia pensando em quantos "profissionais nota dez escondidos" esse assunto descreve sem que eles percebam.`,
+     desenvolvimento:()=>`Tem um tipo de profissional que eu chamo de "nota dez invisivel". Entrega acima da media. Colega que todo mundo respeita. Chefe que confia de olhos fechados. E quando eu pergunto por que nao aparece mais, vem a resposta classica: "nao gosto de me autopromover". Ai eu respondo com carinho, mas com verdade: autopromocao e "olha so como eu sou bom". Posicionamento e "olha o problema que eu resolvo". Sao coisas completamente diferentes. O mercado responde ao segundo. O primeiro so irrita.`,
+     provocacao:()=>`Humildade e uma virtude linda. Invisibilidade e uma escolha cara. E toda escolha tem consequencia. Inclusive essa.`,
+     cta:'Me conta: o que te impede de aparecer mais? Curiosidade genuina, prometo.'},
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 60s',
+     abertura:t=>`"${t.slice(0,45)}" tomou a internet. E eu fiquei pensando: quantas pessoas vao ler isso, dar like, compartilhar... e continuar invisiveis no mercado como se nada tivesse acontecido?`,
+     desenvolvimento:()=>`Vou ser direto, com aquela direteza que so funciona quando vem com respeito. O mercado nao e injusto. O mercado e previsivel. Ele funciona por reconhecimento, nao por merecimento. Isso nao e cinismo. E a regra do jogo. E a regra existe independente de voce concordar ou nao. Entao voce pode gastar energia reclamando da regra, ou pode aprender a jogar dentro dela melhor do que todo mundo. Eu prefiro a segunda opcao. Muito mais divertida.`,
+     provocacao:()=>`Qual e o seu plano pra sair do anonimato profissional? Nao o sonho. O plano. Com data e acao.`,
+     cta:'Se a pergunta te deixou desconfortavel, voce esta no lugar certo. Me segue.'},
+  ],
+  decisores:[
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 60s',
+     abertura:t=>`"${t.slice(0,50)}" bombou essa semana. Eu li e pensei: isso aqui e um tutorial involuntario de como nao chegar em quem decide. E gente ainda vai tentar do jeito errado.`,
+     desenvolvimento:()=>`Rapaz, eu vejo isso toda semana. Profissional excelente, prepara uma mensagem linda pro CEO no LinkedIn. Manda. Aguarda. Nada. Manda de novo com outro angulo. Nada. Insiste. Nada. E fica la se perguntando o que ta errado. Pode te dizer? Tudo. Nao porque a pessoa e ruim, ela e otima. Mas porque acesso a quem decide tem uma logica propria que ninguem ensina. Decisor nao responde a mensagem fria. Decisor responde a contexto, a credibilidade, a uma apresentacao que chegou antes de voce. Voce nao acessa o CEO pelo LinkedIn. Voce acessa o CEO por quem o CEO ja confia. E construir isso... e um outro jogo completamente.`,
+     provocacao:()=>`A porta de quem decide raramente e a porta da frente. E uma porta lateral que poucos sabem que existe. E mesmo sabendo, a maioria bate na frente assim mesmo.`,
+     cta:'Comenta ACESSO aqui que eu te conto como funciona esse jogo nos bastidores.'},
+    {platform:'LinkedIn',icon:'💼',format:'Texto Nativo',
+     abertura:t=>`"${t.slice(0,55)}" foi pauta essa semana. Eu li e tive uma vontade incontrolavel de escrever o que ninguem esta dizendo nessa conversa toda.`,
+     desenvolvimento:()=>`Tenho uma teoria sobre acesso a decisores que eu chamo de "logica do circulo anterior". Voce nao chega ao decisor. Voce chega a quem ja esta no circulo do decisor. E pra isso, voce precisa primeiro construir credibilidade no seu proprio circulo. Parece complicado? Nao e. E sequencial. A maioria pula etapas. Quer acessar o C-level antes de ter posicionamento no nivel anterior. E ai a mensagem chega fria, sem contexto, sem apresentacao. E vai parar no mesmo lugar que as outras mil mensagens frias: em lugar nenhum.`,
+     provocacao:()=>`Voce nao tem problema de acesso. Voce tem problema de sequencia. E isso muda tudo na abordagem.`,
+     cta:'Quer entender a sequencia? Me manda uma mensagem. Conversa sem enrolacao.'},
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 45s',
+     abertura:t=>`"${t.slice(0,45)}" virou tema. E eu pensei: perfeito. Porque isso aqui resume o maior equivoco de quem quer chegar em quem decide de verdade.`,
+     desenvolvimento:()=>`Deixa eu te salvar de perder tempo. CEO, diretor, presidente... essas pessoas tem algo em comum que ninguem te conta. Elas nao respondem a frio. Nao e arrogancia, nao. E filtragem. Elas recebem tantas mensagens que desenvolveram um radar pra filtrar o que nao tem contexto. E mensagem fria nao tem contexto. Tem intencao, tem esforco, tem ate desespero as vezes. Mas nao tem contexto. Contexto e o que voce construiu antes de chegar. E contexto se constroi com tempo, presenca e posicionamento.`,
+     provocacao:()=>`Quantas mensagens voce ja mandou pra decisores sem ter construido contexto antes? Essas mensagens foram parar em algum lugar, mas provavelmente nao no lugar que voce queria.`,
+     cta:'Se voce quer aprender a construir esse contexto, me segue. Esse e exatamente o meu trabalho.'},
+  ],
+  networking:[
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 45s',
+     abertura:t=>`"${t.slice(0,50)}" foi o assunto. E junto com ele, o classico: profissional vai em evento de networking, coleta cartao, adiciona todo mundo, e acha que construiu uma rede. Nao construiu nada.`,
+     desenvolvimento:()=>`Vou te contar o que e networking de verdade e o que eu chamo de "colecao de contatos". Colecao de contatos e uma lista. Voce conhece o nome, talvez a empresa. A pessoa nao sabe que voce existe fora daquele evento. Networking de verdade e diferente. E quando uma oportunidade surge, antes de voce saber que ela existe, ja tem alguem falando o seu nome. Esse alguem nao apareceu num evento. Apareceu porque ao longo do tempo voce foi consistente, entregou valor, foi presente sem pedir nada em troca. Networking e um investimento de longo prazo com juros compostos. Colecao de contatos e uma planilha.`,
+     provocacao:()=>`Quantas pessoas na sua rede falariam de voce com entusiasmo pra um decisor hoje, sem voce pedir e sem pensar duas vezes? Esse numero e o tamanho real da sua rede. O resto e decoracao.`,
+     cta:'Marca alguem que ainda acha que networking e quantidade de conexao no LinkedIn. Faz um favor pra essa pessoa.'},
+    {platform:'LinkedIn',icon:'💼',format:'Texto Nativo',
+     abertura:t=>`"${t.slice(0,45)}" virou tema. E junto veio o eterno debate sobre networking. Que todo mundo fala que e importante e quase ninguem faz do jeito certo.`,
+     desenvolvimento:()=>`Eu tenho um teste que chamo de "teste do silencio". Se voce sumir do mercado por tres meses, sem postar, sem aparecer, sem se movimentar... quantas pessoas da sua "rede" vao perceber? E mais: quantas vao te contatar de forma genuina, nao por acidente? Esse numero e o tamanho real da sua rede. O resto e uma lista de conhecidos que um dia voce encontrou em algum lugar. Nao e julgamento. E diagnostico. E o diagnostico e o primeiro passo pra construir algo de verdade.`,
+     provocacao:()=>`A melhor oportunidade da sua carreira vai chegar por alguem que acredita em voce o suficiente pra colocar o nome dela em jogo te indicando. Voce esta cultivando essas relacoes ou so aparecendo quando precisa de algo?`,
+     cta:'Me conta: quando foi a ultima vez que alguem da sua rede te surpreendeu com uma indicacao que voce nao esperava?'},
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 60s',
+     abertura:t=>`"${t.slice(0,45)}" virou pauta. E eu fiquei pensando no tanto de gente que confunde ter muita conexao com ter rede. Sao coisas tao diferentes que precisam de uma conversa separada.`,
+     desenvolvimento:()=>`Bora fazer um experimento mental. Imagina que amanha surge a melhor oportunidade da sua carreira. A vaga perfeita, no lugar perfeito, com o salario que voce merece. So que voce nao sabe que ela existe. Quem te conta? Se a resposta demorou mais de tres segundos, ou se voce ficou em silencio... a gente tem trabalho a fazer. Porque networking de verdade e ter pessoas que pensam em voce quando surgem oportunidades. Nao quando voce pede. Espontaneamente. Porque voce vale o esforco de lembrar.`,
+     provocacao:()=>`Voce esta na cabeca de alguem hoje? Nao como problema, nao como dever. Como oportunidade. Isso e a diferenca entre ter rede e ter conhecidos.`,
+     cta:'Me segue se voce quer construir uma rede que trabalha por voce mesmo quando voce nao ta olhando.'},
+  ],
+  marca:[
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 60s',
+     abertura:t=>`"${t.slice(0,50)}" tomou a timeline. Eu olhei e lembrei de uma pergunta que fiz pra um profissional incrivel ha pouco tempo. A resposta me deixou triste e determinado ao mesmo tempo.`,
+     desenvolvimento:()=>`Eu perguntei: como voce e percebido no mercado? Ele pensou. Pensou de novo. E disse: "acho que como alguem tecnicamente bom". Acho. Nao sabe. E isso e um problema de "marca no piloto automatico". Sua marca profissional existe quer voce cuide ou nao. A diferenca e quem esta no controle. Se voce nao cuida, o mercado cria a percepcao por conta propria. E o mercado e preguicoso: ele usa o que tem disponivel. Se o que tem disponivel e pouco, a percepcao e generica. Generica nao e ruim. Generica e esquecivel.`,
+     provocacao:()=>`O que as pessoas falam de voce quando voce sai da sala? Voce sabe? Porque e essa conversa, a que voce nao ouve, que define o tamanho da sua carreira.`,
+     cta:'Me segue se voce quer comecar a controlar essa narrativa. Porque e exatamente isso que eu construo.'},
+    {platform:'LinkedIn',icon:'💼',format:'Texto Nativo',
+     abertura:t=>`"${t.slice(0,55)}" foi pauta. E esse tema tem tudo a ver com o erro mais caro que profissional competente comete com a propria imagem. Spoiler: nao e o que voce ta pensando.`,
+     desenvolvimento:()=>`O erro nao e se autopromover demais. E nao se posicionar. Ha uma diferenca crucial ai. Autopromocao e "olha so como eu sou bom". Posicionamento e "esse e o problema que eu resolvo, esse e o meu metodo, esse e o resultado que entrego". Um irrita. O outro atrai. E a maioria do profissional competente que eu conhoco nao faz nem um nem outro. Fica no silencio estrategico esperando que o resultado fale por si mesmo. E resultado nao fala. Resultado e o minimo esperado de quem e bom. O que diferencia e quem sabe contar esse resultado do jeito certo.`,
+     provocacao:()=>`Voce nao e mal posicionado porque nao trabalha bem. Voce e mal posicionado porque ainda nao aprendeu a fazer o bom trabalho aparecer pro tamanho certo de pessoas. Isso tem solucao.`,
+     cta:'Uma pergunta: em uma frase, como voce descreveria sua marca profissional hoje? Escreve aqui. Vou ler de verdade.'},
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 45s',
+     abertura:t=>`"${t.slice(0,45)}" viralizou. E eu pensei: perfeito. Porque esse assunto e um espelho direto da crise de identidade profissional que ninguem admite ter.`,
+     desenvolvimento:()=>`Crise de identidade profissional e quando voce sabe muito bem o que faz, mas nao sabe como contar isso de um jeito que o mercado entenda, lembre e queira. Parece simples. Nao e. Porque contar o que voce faz e diferente de posicionar o que voce representa. Um e descricao. O outro e marca. Descricao e "eu sou gerente de projetos". Marca e "eu transformo caos organizacional em resultado previsivel". Voce ve a diferenca? Um e cargo. O outro e proposta de valor. E proposta de valor e o que o mercado paga pra ter.`,
+     provocacao:()=>`Como voce se apresenta hoje? Com o cargo ou com o que voce realmente entrega? Essa resposta vale mais do que qualquer curriculum.`,
+     cta:'Me segue. Porque e exatamente isso que eu ajudo a construir.'},
+  ],
+  lideranca:[
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 60s',
+     abertura:t=>`"${t.slice(0,50)}" estava em todo lugar essa semana. Eu li e fui direto pra conversa que eu sei que vai acontecer nos proximos meses com pelo menos uns tres gestores que eu conheco.`,
+     desenvolvimento:()=>`Ela vai comecar assim: "nao sei o que aconteceu, o fulano era otimo e pediu demissao do nada". Do nada. Gente, nao e do nada. Talento nao vai embora do nada. Talento vai embora depois de um longo periodo de sentir que o trabalho dele nao e visto, nao e reconhecido, nao e conectado com nada maior. E so que esse periodo e silencioso. O talento nao avisa. Ele processa internamente, recebe uma proposta boa de fora, e ai sim: pede demissao "do nada". O "do nada" tem meses de historia por tras.`,
+     provocacao:()=>`Qual foi a ultima vez que voce disse a um talento do seu time, de forma explicita, que o trabalho dele faz diferenca? Nao no feedback anual. Na semana passada.`,
+     cta:'Compartilha com um lider que precisa ouvir isso antes que seja tarde.'},
+    {platform:'LinkedIn',icon:'💼',format:'Texto para Gestores',
+     abertura:t=>`"${t.slice(0,55)}" entrou na pauta. E eu fui direto ao ponto que ninguem esta tocando: o que acontece com os talentos que a organizacao nao enxerga ate a hora que eles foram embora.`,
+     desenvolvimento:()=>`Tenho uma pergunta que gosto de fazer pra gestores: voce sabe quem sao os tres profissionais mais talentosos do seu time? A maioria sabe. Depois eu pergunto: eles sabem que voce sabe? Ai vem o silencio. E ai ta o problema. Existe uma diferenca entre reconhecer internamente e fazer o profissional sentir que e reconhecido. E quando o talento nao se sente visto, ele nao pede demissao na hora. Ele vai embora aos poucos. Primeiro o engajamento. Depois a energia. Depois o melhor do trabalho. Ai um dia vem a proposta de fora. E ele vai.`,
+     provocacao:()=>`O seu melhor talento pode estar te avaliando agora, enquanto voce le isso, pesando se vale a pena continuar ou se e hora de ir pra um lugar que saiba o valor dele. Esse pensamento tem data.`,
+     cta:'Voce ja perdeu alguem e so entendeu o tamanho da perda depois que a pessoa foi? Me conta.'},
+    {platform:'Reels / TikTok',icon:'🎬',format:'Video 45s',
+     abertura:t=>`"${t.slice(0,45)}" virou pauta. E eu pensei: perfeito. Porque esse assunto e um espelho exato do que eu chamo de "desperdicio silencioso de talento". E acontece nas melhores empresas.`,
+     desenvolvimento:()=>`Sabe o que e desperdicio silencioso de talento? E quando a organizacao tem um profissional incrivel, investe em desenvolver esse profissional, e ai... nao investe em fazer esse profissional aparecer internamente. O profissional entrega. Cresce. Fica cada vez melhor no que faz. E continua sendo "o fulano la do setor X". Sem acesso as reunioes que importam. Sem exposicao pra quem decide. Sem visibilidade interna pra crescer dentro da empresa. Ai vem uma proposta de fora que enxerga o que a empresa nao soube mostrar que tinha. E o talento vai.`,
+     provocacao:()=>`Retencao nao e sobre salario. E sobre fazer o profissional sentir que o crescimento dele dentro da empresa e possivel, visivel e valorizado. Tres coisas diferentes. Tres coisas que precisam acontecer juntas.`,
+     cta:'Me segue se voce e lider e quer entender como criar visibilidade interna pro seu time.'},
+  ],
+};
+
+function clean(s){return(s||'').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").trim();}
+function rnd(n){return Math.floor(Math.random()*n);}
+function has(text,kws){const t=(text||'').toLowerCase();return kws.some(k=>t.includes(k));}
+function tagsFromDesc(d){return clean(d).split(/[,;\n]+/).map(s=>s.trim()).filter(s=>s.length>2&&s.length<32).slice(0,3);}
+function guessTagsFromTitle(title){const t=(title||'').toLowerCase();const map=[['linkedin','linkedin'],['carreira','carreira'],['emprego','emprego'],['marca','branding'],['lideranca','lideranca'],['networking','networking'],['talento','talentos'],['executivo','c-level'],['empreendedor','empreend'],['mercado','mercado'],['comunicacao','comunicacao'],['trabalho','trabalho'],['salario','remuneracao']];return map.filter(([k])=>t.includes(k)).map(([,v])=>v).slice(0,3);}
+function classifyZone(title,tags){const text=((title||'')+' '+(tags||[]).join(' ')).toLowerCase();let best=null,top=0;for(const[zid,kws]of Object.entries(ZONE_KW)){const score=kws.filter(k=>text.includes(k)).length;if(score>top){top=score;best=zid;}}return best||'carreiras';}
+
+let allTopics=[],selectedTopics=new Set(),activeFilter='all',activeZone='',srcStatuses={},nextId=1,pvTopicIdx=0,pvTemplIdx=0;
+
+async function fetchSource(src){
+  setSrcStatus(src.id,'pend',0);
+  try{
+    const res=await fetch(src.url,{signal:AbortSignal.timeout(8000)});
+    const json=await res.json();
+    if(json.status!=='ok'||!Array.isArray(json.items))throw new Error();
+    const topics=src.parse(json.items).map(p=>({id:nextId++,title:p.title,source:p.source,tags:p.tags||[],zone:classifyZone(p.title,p.tags),virality:p.viralityBase+rnd(4),live:p.live,link:p.link||null}));
+    setSrcStatus(src.id,'ok',topics.length);return topics;
+  }catch(e){setSrcStatus(src.id,'err',0);return[];}
+}
+
+async function loadAllTopics(){
+  document.getElementById('refresh-btn').classList.add('loading');
+  renderSkeletons();
+  allTopics=CURATED.map(t=>({...t,id:nextId++}));
+  setSrcStatus('curado','ok',CURATED.length);
+  const results=await Promise.allSettled(SOURCES.map(s=>fetchSource(s)));
+  results.forEach(r=>{if(r.status==='fulfilled')allTopics=[...allTopics,...r.value];});
+  const seen=new Set();
+  allTopics=allTopics.filter(t=>{const k=t.title.toLowerCase().slice(0,40);if(seen.has(k))return false;seen.add(k);return true;});
+  ZONES.forEach(z=>{z.count=allTopics.filter(t=>t.zone===z.id).length;});
+  renderZones();renderTopics();updateUI();
+  const now=new Date();
+  document.getElementById('last-updated').textContent=`Atualizado ${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
+  document.getElementById('refresh-btn').classList.remove('loading');
+  toast(`${allTopics.length} tendencias carregadas`);
+}
+
+function setSrcStatus(id,status,count){srcStatuses[id]={status,count};renderSrcStatus();}
+
+function renderSrcStatus(){
+  const container=document.getElementById('source-status');
+  const all=[{id:'curado',label:'Curado Sancho'},...SOURCES.map(s=>({id:s.id,label:s.label}))];
+  const rows=all.map(s=>{const st=srcStatuses[s.id]||{status:'pend',count:0};return`<div class="src-item"><span class="s-led ${st.status}"></span><span class="s-name">${s.label}</span>${st.status==='ok'?`<span class="s-ct">${st.count}</span>`:''}</div>`;}).join('');
+  container.innerHTML=`<div class="panel-label">Fontes</div><div class="src-list">${rows}</div>`;
+}
+
+function renderZones(){
+  const list=document.getElementById('zones-list');
+  list.innerHTML='';
+  ZONES.forEach(z=>{
+    const btn=document.createElement('button');
+    btn.className='zone-btn'+(activeZone===z.id?' active':'');
+    btn.dataset.id=z.id;
+    btn.innerHTML=`<div class="z-icon">${z.icon}</div><div class="z-info"><div class="z-name">${z.label}</div><div class="z-ct">${z.count} topicos</div></div>`;
+    btn.addEventListener('click',()=>{
+      activeZone=z.id;
+      document.querySelectorAll('.zone-btn').forEach(b=>{b.classList.toggle('active',b.dataset.id===z.id);});
+      pvTopicIdx=0;pvTemplIdx=0;
+      updateUI();renderPreview();
+    });
+    list.appendChild(btn);
+  });
+}
+
+function renderSkeletons(){
+  const grid=document.getElementById('topics-grid');
+  grid.innerHTML=Array(14).fill('').map(()=>`<div class="skel-row"><div class="skel" style="height:16px;width:26px;margin:0 5px 0 12px"></div><div class="skel" style="height:13px;width:13px;border-radius:3px"></div><div style="padding:0 10px;display:flex;flex-direction:column;gap:5px"><div class="skel" style="height:11px;width:88%"></div><div class="skel" style="height:9px;width:50%"></div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;padding-right:12px"><div class="skel" style="height:9px;width:36px"></div><div class="skel" style="height:2px;width:40px"></div></div></div>`).join('');
+  document.getElementById('topic-count').textContent='Carregando...';
+}
+
+function renderTopics(){
+  const grid=document.getElementById('topics-grid');
+  const filtered=allTopics.filter(t=>{if(activeFilter==='all')return true;const m=SOURCE_META[t.source];return m&&m.filter===activeFilter;});
+  document.getElementById('topic-count').textContent=`${filtered.length} topicos`;
+  grid.innerHTML='';
+  if(!filtered.length){grid.innerHTML=`<div class="empty-state"><div class="empty-icon">📡</div><div class="empty-h">Nenhum topico encontrado</div><div class="empty-p">Tente outro filtro ou atualize.</div></div>`;return;}
+  [...filtered].sort((a,b)=>b.virality-a.virality).forEach(t=>{
+    const sel=selectedTopics.has(t.id);
+    const meta=SOURCE_META[t.source]||SOURCE_META['curado'];
+    const sc=t.virality>=90?'hi':t.virality>=80?'mid':'lo';
+    const fc=t.virality>=90?'var(--pink)':t.virality>=80?'var(--amber)':'var(--blue)';
+    const vl=t.virality>=90?'Viral':t.virality>=80?'Em alta':'Crescendo';
+    const row=document.createElement('div');
+    row.className='topic-row'+(sel?' selected':'');
+    row.dataset.id=t.id;
+    row.innerHTML=`<div class="tr-score ${sc}">${t.virality}</div><div class="tr-ck">${sel?'✓':''}</div><div class="tr-body"><div class="tr-title">${t.title}</div><div class="tr-tags">${t.live?'<span class="tr-live"></span>':''}<span class="tr-badge ${meta.badgeCls}">${meta.badge}</span></div></div><div class="tr-right"><span class="tr-vl">${vl}</span><div class="tr-vbar"><div class="tr-vfill" style="width:${t.virality}%;background:${fc}"></div></div></div>`;
+    row.addEventListener('click',()=>{
+      if(selectedTopics.has(t.id)){selectedTopics.delete(t.id);row.classList.remove('selected');row.querySelector('.tr-ck').textContent='';row.querySelector('.tr-score').className='tr-score '+sc;}
+      else{selectedTopics.add(t.id);row.classList.add('selected');row.querySelector('.tr-ck').textContent='✓';}
+      pvTopicIdx=0;pvTemplIdx=0;
+      updateUI();renderPreview();
+    });
+    grid.appendChild(row);
+  });
+}
+
+function buildPreviewItems(){
+  const topics=allTopics.filter(t=>selectedTopics.has(t.id));
+  const pool=TEMPLATES[activeZone]||TEMPLATES.carreiras;
+  const items=[];
+  topics.forEach(topic=>{pool.forEach(tmpl=>{items.push({topic,tmpl});});});
+  return items;
+}
+
+function renderPreview(){
+  const empty=document.getElementById('pv-empty');
+  const content=document.getElementById('pv-content');
+  const badge=document.getElementById('pv-badge');
+  const prevBtn=document.getElementById('pv-prev');
+  const nextBtn=document.getElementById('pv-next');
+  if(!activeZone||selectedTopics.size===0){empty.hidden=false;content.style.display='none';badge.hidden=true;prevBtn.disabled=true;nextBtn.disabled=true;return;}
+  const items=buildPreviewItems();
+  if(!items.length){empty.hidden=false;content.style.display='none';return;}
+  const idx=Math.min(pvTopicIdx*2+pvTemplIdx,items.length-1);
+  const{topic,tmpl}=items[idx];
+  badge.hidden=false;badge.textContent=`${idx+1} de ${items.length}`;
+  prevBtn.disabled=idx===0;nextBtn.disabled=idx===items.length-1;
+  const abertura=tmpl.abertura(topic.title);
+  const desenvolvimento=tmpl.desenvolvimento(topic.title);
+  const provocacao=tmpl.provocacao(topic.title);
+  const meta=SOURCE_META[topic.source]||SOURCE_META['curado'];
+  const otherCount=selectedTopics.size-1;
+  empty.hidden=true;content.style.display='flex';
+  content.innerHTML=`<div class="pv-topic-tag"><span class="pv-topic-label">Topico</span><span class="pv-topic-title">${topic.title}</span><span class="tr-badge ${meta.badgeCls}">${meta.badge}</span></div><div class="pv-card"><div class="pv-card-head"><span class="pv-card-ico">${tmpl.icon}</span><span class="pv-card-plat">${tmpl.platform}</span><span class="pv-card-fmt">${tmpl.format}</span></div><div class="pv-card-body"><div class="pv-hook-label">ABERTURA</div><div class="pv-hook">${abertura}</div><div class="pv-desc-label">DESENVOLVIMENTO</div><div class="pv-desc">${desenvolvimento}</div><div class="pv-desc-label">PROVOCACAO</div><div class="pv-desc">${provocacao}</div><div class="pv-cta-row"><span class="pv-cta-icon">🎯</span><span class="pv-cta">${tmpl.cta}</span></div></div></div>${otherCount>0?`<div class="pv-more-topics">+${otherCount} topico${otherCount>1?'s':''} selecionado${otherCount>1?'s':''}. Use as setas para navegar.</div>`:''}`;
+}
+
+function updateUI(){
+  const n=selectedTopics.size;
+  const zone=ZONES.find(z=>z.id===activeZone);
+  const btn=document.getElementById('gen-btn');
+  const hint=document.getElementById('gen-hint');
+  const selCount=document.getElementById('sel-count');
+  selCount.textContent=n>0?`${n} selecionado${n>1?'s':''}` :'';
+  selCount.style.display=n>0?'inline':'none';
+  if(!activeZone&&n===0){btn.disabled=true;hint.textContent='Selecione uma zona e ao menos um topico';}
+  else if(!activeZone){btn.disabled=true;hint.textContent='Selecione uma zona a esquerda';}
+  else if(n===0){btn.disabled=true;hint.textContent='Clique em topicos para selecionar';}
+  else{btn.disabled=false;hint.textContent=`${n} topico${n>1?'s':''} · ${zone.label}`;}
+}
+
+function scriptText(topic, tmpl){
+  return [
+    `${tmpl.platform.toUpperCase()} · ${tmpl.format}`,
+    `Topico: ${topic.title}`,
+    '',
+    'ABERTURA',
+    tmpl.abertura(topic.title),
+    '',
+    'DESENVOLVIMENTO',
+    tmpl.desenvolvimento(topic.title),
+    '',
+    'PROVOCACAO',
+    tmpl.provocacao(topic.title),
+    '',
+    'CTA',
+    tmpl.cta,
+  ].join('\n');
+}
+
+function copyScript(btn, text){
+  navigator.clipboard.writeText(text).then(()=>{
+    btn.classList.add('copied');
+    btn.innerHTML='&#10003; Copiado';
+    setTimeout(()=>{btn.classList.remove('copied');btn.innerHTML='&#10064; Copiar roteiro';},2200);
+  }).catch(()=>{
+    const ta=document.createElement('textarea');
+    ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.select();document.execCommand('copy');
+    document.body.removeChild(ta);
+    btn.classList.add('copied');btn.innerHTML='&#10003; Copiado';
+    setTimeout(()=>{btn.classList.remove('copied');btn.innerHTML='&#10064; Copiar roteiro';},2200);
+  });
+}
+
+let generatedScripts=[];
+
+function generateContent(){
+  const topics=allTopics.filter(t=>selectedTopics.has(t.id));
+  const zone=ZONES.find(z=>z.id===activeZone);
+  const pool=TEMPLATES[activeZone]||TEMPLATES.carreiras;
+  document.getElementById('out-ctx').innerHTML=`<span class="ctx-chip">Wladson Sidney</span><span class="ctx-chip pink">${zone.icon} ${zone.label}</span>${topics.map(t=>`<span class="ctx-chip">📌 ${t.title.slice(0,45)}${t.title.length>45?'...':''}</span>`).join('')}`;
+  const grid=document.getElementById('ideas-grid');
+  grid.innerHTML='';
+  generatedScripts=[];
+  topics.forEach(topic=>{
+    const shuffled=[...pool].sort(()=>Math.random()-.5);
+    shuffled.slice(0,2).forEach(tmpl=>{
+      const text=scriptText(topic,tmpl);
+      generatedScripts.push(text);
+      const card=document.createElement('div');
+      card.className='idea-card';
+      const meta=SOURCE_META[topic.source]||SOURCE_META['curado'];
+      card.innerHTML=`<div class="idea-head"><span class="idea-ico">${tmpl.icon}</span><span class="idea-plat">${tmpl.platform}</span><span class="idea-fmt">${tmpl.format}</span></div><div class="idea-body"><div class="idea-section-label">ABERTURA</div><div class="idea-hook">${tmpl.abertura(topic.title)}</div><div class="idea-section-label">DESENVOLVIMENTO</div><div class="idea-desc">${tmpl.desenvolvimento(topic.title)}</div><div class="idea-section-label">PROVOCACAO</div><div class="idea-desc">${tmpl.provocacao(topic.title)}</div><div class="idea-cta"><span class="idea-cta-label">CTA</span> ${tmpl.cta}</div><div class="idea-ref">${topic.title.slice(0,55)}${topic.title.length>55?'...':''} · <span class="tr-badge ${meta.badgeCls}">${meta.badge}</span></div></div><div class="idea-actions"><button class="idea-copy-btn">&#10064; Copiar roteiro</button></div>`;
+      const copyBtn=card.querySelector('.idea-copy-btn');
+      copyBtn.addEventListener('click',()=>copyScript(copyBtn,text));
+      grid.appendChild(card);
+    });
+  });
+  document.getElementById('out-overlay').hidden=false;
+  document.querySelector('.out-sheet').scrollTop=0;
+}
+
+function downloadAll(){
+  if(!generatedScripts.length)return;
+  const zone=ZONES.find(z=>z.id===activeZone);
+  const header=`ROTEIROS DE VIDEO · Wladson Sidney · ${zone?zone.label:''}\nGerado em ${new Date().toLocaleDateString('pt-BR')}\n${'='.repeat(60)}\n\n`;
+  const body=generatedScripts.join('\n\n'+'='.repeat(60)+'\n\n');
+  const blob=new Blob([header+body],{type:'text/plain;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download=`roteiros-${zone?zone.id:'conteudo'}-${Date.now()}.txt`;
+  document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(url);document.body.removeChild(a);},1000);
+  toast('Roteiros baixados!');
+}
+
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2800);}
+
+document.getElementById('source-filter').addEventListener('click',e=>{const btn=e.target.closest('.f-btn');if(!btn)return;document.querySelectorAll('.f-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');activeFilter=btn.dataset.filter;renderTopics();});
+document.getElementById('pv-prev').addEventListener('click',()=>{const items=buildPreviewItems();const cur=pvTopicIdx*2+pvTemplIdx;if(cur>0){const ni=cur-1;pvTopicIdx=Math.floor(ni/2);pvTemplIdx=ni%2;renderPreview();}});
+document.getElementById('pv-next').addEventListener('click',()=>{const items=buildPreviewItems();const cur=pvTopicIdx*2+pvTemplIdx;if(cur<items.length-1){const ni=cur+1;pvTopicIdx=Math.floor(ni/2);pvTemplIdx=ni%2;renderPreview();}});
+document.getElementById('gen-btn').addEventListener('click',generateContent);
+document.getElementById('out-regen').addEventListener('click',generateContent);
+document.getElementById('out-dl').addEventListener('click',downloadAll);
+document.getElementById('refresh-btn').addEventListener('click',loadAllTopics);
+document.getElementById('out-close').addEventListener('click',()=>{document.getElementById('out-overlay').hidden=true;});
+document.getElementById('out-overlay').addEventListener('click',e=>{if(e.target.id==='out-overlay')document.getElementById('out-overlay').hidden=true;});
+
+CURATED.forEach(t=>allTopics.push({...t,id:nextId++}));
+ZONES.forEach(z=>{z.count=allTopics.filter(t=>t.zone===z.id).length;});
+renderZones();renderTopics();updateUI();renderPreview();renderSrcStatus();
+loadAllTopics();
+</script>
+</body>
+</html>
