@@ -11,6 +11,8 @@ const pageNames: Record<string, string> = {
   '/dashboard/membro/agenda':         'Agenda',
   '/dashboard/membro/kpis':           'Indicadores',
   '/dashboard/membro/tarefas':        'Missões',
+  '/dashboard/membro/campanhas':      'Estúdio de Campanhas',
+  '/dashboard/admin/campanhas':       'Estúdio de Campanhas',
   '/dashboard/admin':                 'Visão Geral',
   '/dashboard/admin/membros':         'Membros',
   '/dashboard/admin/relatorios':      'Relatórios',

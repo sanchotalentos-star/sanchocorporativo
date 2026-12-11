@@ -21,6 +21,9 @@ const adminGroups: NavGroup[] = [
     { label: 'Relatórios',          href: '/dashboard/admin/relatorios'       },
     { label: 'Visibilidade',        href: '/dashboard/admin/visibilidade'     },
   ]},
+  { section: 'Ferramentas', items: [
+    { label: 'Estúdio de Campanhas', href: '/dashboard/admin/campanhas'       },
+  ]},
   { section: 'Mentoria', items: [
     { label: 'Meu Hub', href: '/dashboard/membro' },
   ]},
@@ -36,6 +39,7 @@ const membroNav: NavItem[] = [
   { label: 'Indicadores',             href: '/dashboard/membro/kpis'             },
   { label: 'Agenda',                  href: '/dashboard/membro/agenda'           },
   { label: 'Minha Visibilidade',      href: '/dashboard/membro/visibilidade'     },
+  { label: 'Estúdio de Campanhas',    href: '/dashboard/membro/campanhas'        },
 ]
 
 /* ── HELPERS ────────────────────────────────────────────── */
