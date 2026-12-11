@@ -144,6 +144,16 @@ label.f small{font-weight:400;color:var(--muted);display:block;font-size:12px;ma
 .check li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
 .check input{margin-top:4px;accent-color:var(--pink)}
 
+.funnel{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.fstep{background:#fff;border:1.5px solid var(--border);border-radius:10px;padding:10px 14px;font-weight:700;font-size:14px;display:flex;gap:8px;align-items:center}
+.fstep span{width:22px;height:22px;border-radius:50%;background:var(--pink);color:#fff;font-size:12px;display:grid;place-items:center}
+.fstep:nth-child(5){border-color:var(--pink)}
+.farr{color:var(--muted);font-weight:800}
+table.ag{width:100%;border-collapse:collapse;font-size:14px;min-width:820px}
+table.ag th{text-align:left;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:6px}
+table.ag td{padding:4px}
+table.ag .in{padding:8px 10px;font-size:14px}
+table.ag select.in{min-width:150px}
 .empty{padding:20px;border:1.5px dashed var(--border);border-radius:14px;color:var(--muted);text-align:center;background:#fff}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--dark);color:#fff;padding:12px 20px;border-radius:10px;font-weight:600;font-size:14px;transition:transform .25s;z-index:100}
 .toast.show{transform:translateX(-50%) translateY(0)}
@@ -198,6 +208,7 @@ const STEPS = [
   {k:'bench',     t:'Benchmark cruzado', d:'Referências de outros mundos'},
   {k:'mote',      t:'Mote',              d:'A ideia que puxa tudo'},
   {k:'narrativa', t:'Narrativa',         d:'A campanha em 5 atos'},
+  {k:'canais',    t:'Canais de presença',d:'Eventos, parceiros e palcos'},
   {k:'pecas',     t:'Peças',             d:'Imprensa, redes e WhatsApp'},
   {k:'plano',     t:'Plano e métricas',  d:'Checklist, KPIs e prompt IA'},
 ];
@@ -410,7 +421,7 @@ function blank(){
     b:{tipo:'',categoria:'',nome:'',oque:'',responsavel:'',diferencial:'',prova:'',publico:'',dor:'',
        convencional:'',crenca:'',cidade:'',data:'',local:'',cta:'',link:'',contato:'',bordao:'',
        objetivo:'',orcamento:1,tom:'',canais:[]},
-    estagio:'', refs:[], mote:'', moteFormula:'', tensao:'', pecas:{}, check:{}};
+    estagio:'', refs:[], mote:'', moteFormula:'', tensao:'', presenca:[], agenda:[], pecas:{}, check:{}};
 }
 function load(){try{return JSON.parse(localStorage.getItem(LS))||{camps:[],cur:null}}catch(e){return {camps:[],cur:null}}}
 function save(){DB.cur=cur&&cur.id;localStorage.setItem(LS,JSON.stringify(DB))}
@@ -451,7 +462,7 @@ function renderSide(){
 }
 function done(i){
   const b=cur.b;
-  return [b.nome&&b.publico&&b.dor, cur.estagio, cur.refs.length, cur.mote, cur.mote&&b.data, Object.keys(cur.pecas).length, false][i];
+  return [b.nome&&b.publico&&b.dor, cur.estagio, cur.refs.length, cur.mote, cur.mote&&b.data, cur.presenca.length, Object.keys(cur.pecas).length, false][i];
 }
 function go(i){stepIdx=i;renderSide();renderMain();window.scrollTo({top:0})}
 function nav(){
@@ -460,7 +471,7 @@ function nav(){
 }
 function renderMain(){
   const m=document.getElementById('main');
-  m.innerHTML=({briefing:vBriefing,diag:vDiag,bench:vBench,mote:vMote,narrativa:vNarrativa,pecas:vPecas,plano:vPlano})[STEPS[stepIdx].k]()+nav();
+  m.innerHTML=({briefing:vBriefing,diag:vDiag,bench:vBench,mote:vMote,narrativa:vNarrativa,canais:vCanais,pecas:vPecas,plano:vPlano})[STEPS[stepIdx].k]()+nav();
   bind(m);
 }
 /* liga inputs data-b="campo" ao estado */
@@ -656,13 +667,149 @@ function vNarrativa(){
     <div><div class="lab">Objetivo</div><div style="font-size:14px">${a.obj}</div>
       <div class="lab">Peças</div><ul>${ac[a.k].pecas.map(p=>`<li>${p}</li>`).join('')}</ul>
       <div class="lab">Canais</div><div style="font-size:14px;color:var(--ink2)">${ac[a.k].canais.join(' · ')}</div>
+      ${presencaSel().filter(c=>c.ato===a.k).length?`<div class="lab">Canais de presença</div><div style="font-size:14px;color:var(--ink2)">${presencaSel().filter(c=>c.ato===a.k).map(c=>esc(c.nome)).join(' · ')}</div>`:''}
       ${ideas.map(r=>`<div class="idea"><b>Ideia emprestada (${esc(r.segL)}: ${esc(r.caso)}):</b> ${esc(r.ap(v))}</div>`).join('')}
     </div></div>`}).join('')}</div>
   ${refsSel.length?'':'<p style="margin-top:12px;color:var(--muted);font-size:14px">Dica: escolha referências no Benchmark cruzado para que cada ato ganhe uma ideia emprestada de outro segmento.</p>'}`;
 }
 
-/* ---------------- 6 PEÇAS ---------------- */
-const GRUPOS = {imprensa:'Imprensa',redes:'Redes sociais',whatsapp:'WhatsApp',apoio:'Embaixadores e roteiros'};
+
+/* ---------------- 6 CANAIS DE PRESENÇA ----------------
+   Notoriedade não se constrói só com post: precisa de presença em
+   lugares onde o público está reunido. Todo canal precisa de um
+   mecanismo de captura de contato.                             */
+const GCAN = {proprio:'Eventos próprios',parceiros:'Eventos e espaços de parceiros',palcos:'Palcos de terceiros',midia:'Mídia de terceiros',rede:'Parcerias e comunidades'};
+const CANAIS_AQ = [
+ {id:'lancamento',g:'proprio',nome:'Evento de lançamento',ato:'revelacao',est:['desconhecido','visto','lembrado','confiado'],obj:['lancamento','reposicionamento'],custo:2,
+  oque:'O momento-bandeira da campanha. Não é coquetel: é acontecimento.',
+  como:v=>`Transforme o lançamento de ${v.N} em acontecimento. Convide pessoalmente 10 formadores de opinião, planeje um momento-surpresa que possa ser filmado e monte um ponto de foto com o mote.`,
+  cap:'QR na entrada para a lista VIP e sorteio só para quem se cadastrar.',kpi:'Presentes, cadastros e posts de terceiros no dia'},
+ {id:'recorrente',g:'proprio',nome:'Encontro recorrente (clube, café, roda)',ato:'permanencia',est:['lembrado','confiado'],obj:['comunidade','autoridade'],custo:1,
+  oque:'Um encontro com nome, dia fixo e formato curto. A repetição vira ritual.',
+  como:v=>`Crie um encontro mensal para ${v.publicoCurto}, com nome próprio e um convidado por edição. Cada edição vira conteúdo e reforça ${v.N} como ponto de encontro do tema.`,
+  cap:'Inscrição por formulário e grupo de WhatsApp dos participantes.',kpi:'Recorrência dos participantes e novos inscritos por edição'},
+ {id:'workshop',g:'proprio',nome:'Aula aberta / workshop',ato:'prova',est:['visto','lembrado'],obj:['autoridade','vendas'],custo:1,
+  oque:'Ensinar de verdade é a prova de competência mais convincente que existe.',
+  como:v=>`Faça uma aula prática de 60 a 90 minutos sobre o problema central do público (${v.dor}), gratuita ou a preço simbólico. Entregue conteúdo útil; a venda vem depois.`,
+  cap:'Inscrição obrigatória e material de apoio enviado por WhatsApp após a aula.',kpi:'Inscritos, presentes e % que vira cliente em 30 dias'},
+ {id:'mesa',g:'proprio',nome:'Mesa para formadores de opinião',ato:'teaser',est:['desconhecido','visto'],obj:['lancamento','reposicionamento','autoridade'],custo:2,
+  oque:'Um café ou jantar para 10 a 12 pessoas que influenciam o seu público.',
+  como:v=>`Reúna jornalistas, líderes de associações e criadores locais que falam com ${v.publicoCurto}. ${v.N} é apresentado em primeira mão, em conversa, sem palco.`,
+  cap:'Lista nominal e follow-up individual em até 48 horas.',kpi:'Menções e convites gerados pelos presentes'},
+ {id:'online',g:'proprio',nome:'Masterclass / live com hora marcada',ato:'prova',est:['visto','lembrado'],obj:['autoridade','vendas'],custo:1,
+  oque:'Evento online curto, com data e hora, divulgado também pelas bases dos parceiros.',
+  como:v=>`Uma masterclass de 40 minutos sobre o tema de ${v.N}, com um parceiro convidando a base dele. Termine com uma oferta válida só para quem assistiu ao vivo.`,
+  cap:'Cadastro para receber o link da transmissão.',kpi:'Cadastros, presença ao vivo e conversão da oferta'},
+
+ {id:'coevento',g:'parceiros',nome:'Evento em co-realização',ato:'revelacao',est:['desconhecido','visto'],obj:['lancamento','comunidade'],custo:1,
+  oque:'Duas marcas, o mesmo público, produtos diferentes. Dividem custo, divulgação e convidados.',
+  como:v=>`Encontre uma marca que fala com ${v.publicoCurto} sem concorrer com ${v.N} e façam um evento juntos. Cada um leva a sua base; os dois saem com o dobro de público.`,
+  cap:'Cadastro único, com consentimento para as duas marcas.',kpi:'Contatos novos vindos da base do parceiro'},
+ {id:'ocupacao',g:'parceiros',nome:'Ocupação do espaço de um parceiro',ato:'movimento',est:['visto','lembrado'],obj:['vendas','comunidade'],custo:1,
+  oque:'Um dia de experiência dentro de um café, loja, coworking, academia ou escola.',
+  como:v=>`Ocupe por um dia o espaço de um parceiro com uma experiência de ${v.N}. O parceiro ganha movimento e novidade; você ganha acesso ao público dele.`,
+  cap:'Ativação rápida (teste, desafio, brinde) em troca do contato.',kpi:'Contatos por ocupação e vendas no dia'},
+ {id:'incompany',g:'parceiros',nome:'Palestra em empresas (in company)',ato:'prova',est:['lembrado','confiado'],obj:['vendas','autoridade'],custo:1,
+  oque:'Empresas precisam de conteúdo para eventos internos e pagam por ele.',
+  como:v=>`Ofereça a empresas uma palestra sobre o tema de ${v.N} para convenções, integração de equipes, semanas temáticas e encontros de fim de ano. Pode ser paga ou trocada pela compra do produto/serviço para a equipe.`,
+  cap:'QR com material extra para os colaboradores.',kpi:'Palestras fechadas, receita e indicações para outras empresas'},
+ {id:'entidades',g:'parceiros',nome:'Entidades e associações',ato:'prova',est:['visto','lembrado'],obj:['autoridade','comunidade'],custo:1,
+  oque:'Associações comerciais, CDLs, sindicatos, conselhos e câmaras precisam de conteúdo para os associados.',
+  como:v=>`Proponha às entidades que reúnem ${v.publicoCurto} um café temático ou palestra com ${v.resp}. Elas ganham conteúdo; você ganha público qualificado e o aval da instituição.`,
+  cap:'Lista de presença da entidade (com consentimento) e QR no encerramento.',kpi:'Entidades parceiras e contatos por encontro'},
+ {id:'universidades',g:'parceiros',nome:'Faculdades e escolas',ato:'movimento',est:['desconhecido','visto','lembrado'],obj:['autoridade','comunidade'],custo:1,
+  oque:'Aulas convidadas, semanas acadêmicas, empresas juniores.',
+  como:v=>`Leve ${v.N} para aulas convidadas e semanas acadêmicas. Os professores viram multiplicadores e a próxima geração já conhece seu nome.`,
+  cap:'Formulário rápido no fim da aula.',kpi:'Instituições e alunos alcançados'},
+
+ {id:'palestra',g:'palcos',nome:'Palestra ou painel em evento de terceiros',ato:'prova',est:['visto','lembrado'],obj:['autoridade','lancamento'],custo:1,
+  oque:'Congressos, feiras, meetups e encontros setoriais. O palco empresta autoridade.',
+  como:v=>`Mapeie os eventos que reúnem ${v.publicoCurto} nos próximos 6 meses e envie à curadoria uma proposta com título provocador, inspirado no mote. A grade dos grandes eventos costuma fechar meses antes.`,
+  cap:'Último slide com QR e uma oferta exclusiva para quem estava na sala.',kpi:'Palcos conquistados e contatos por palestra'},
+ {id:'cruzado',g:'palcos',nome:'Presença em evento de OUTRO segmento',ato:'revelacao',est:['desconhecido','visto'],obj:['reposicionamento','lancamento'],custo:2,
+  oque:'O benchmark cruzado aplicado à presença: aparecer onde ninguém do seu setor está.',
+  como:v=>`Leve ${v.N} para um festival gastronômico, um evento de tecnologia, uma feira de moda, um campeonato. Ser o único do seu tipo ali chama mais atenção do que ser mais um no evento do próprio setor.`,
+  cap:'Ativação de 3 minutos ligada ao mote, com cadastro.',kpi:'Contatos de públicos novos e repercussão'},
+ {id:'estande',g:'palcos',nome:'Estande ou ativação em feira',ato:'revelacao',est:['desconhecido','visto'],obj:['vendas','lancamento'],custo:3,
+  oque:'Presença física em feiras, com experiência no lugar do folder.',
+  como:v=>`Em vez de estande com folder, crie uma ativação curta ligada a ${v.N}: um teste, um desafio, uma foto. Quem participa deixa o contato.`,
+  cap:'Cadastro em troca da experiência; nada de "deixe seu cartão".',kpi:'Contatos por dia de feira e custo por contato'},
+ {id:'patrocinio',g:'palcos',nome:'Patrocínio com contrapartida de presença',ato:'revelacao',est:['visto','lembrado'],obj:['lancamento','autoridade'],custo:3,
+  oque:'Patrocinar só faz sentido se houver palco, fala ou ação com o público.',
+  como:v=>`Negocie contrapartidas de presença para ${v.N}: fala no palco, menção do apresentador, ação com o público, envio de conteúdo aos participantes. Logo em banner sozinho não constrói notoriedade.`,
+  cap:'Ação própria dentro do evento e envio aos inscritos (com consentimento).',kpi:'Contatos e menções por real investido'},
+ {id:'premios',g:'palcos',nome:'Prêmios, rankings e concursos',ato:'permanencia',est:['lembrado','confiado'],obj:['autoridade','reposicionamento'],custo:1,
+  oque:'Ser finalista já é pauta. Ganhar é selo permanente.',
+  como:v=>`Inscreva ${v.N} em prêmios do setor e de fora dele. Divulgue cada etapa (inscrição, finalista, resultado).`,
+  cap:'Página com o selo e chamada para contato.',kpi:'Prêmios, menções e pautas geradas'},
+
+ {id:'podcasts',g:'midia',nome:'Convidado de podcasts, rádio e programas',ato:'prova',est:['visto','lembrado'],obj:['autoridade'],custo:1,
+  oque:'Uma hora de conversa gravada vale mais que dez posts.',
+  como:v=>`Liste 20 podcasts, programas de rádio e canais que falam com ${v.publicoCurto}, inclusive fora do seu setor, e proponha um tema, não uma divulgação.`,
+  cap:'Link exclusivo para os ouvintes de cada programa.',kpi:'Participações e acessos por link'},
+ {id:'coluna',g:'midia',nome:'Coluna ou artigo recorrente',ato:'permanencia',est:['lembrado','confiado'],obj:['autoridade'],custo:1,
+  oque:'Constância transforma fonte em referência.',
+  como:v=>`Proponha a um jornal, portal ou revista uma coluna mensal sobre o tema de ${v.N}, assinada por ${v.resp}.`,
+  cap:'Assinatura com link para material gratuito.',kpi:'Colunas publicadas e convites gerados'},
+
+ {id:'comarketing',g:'rede',nome:'Co-marketing com marca complementar',ato:'movimento',est:['visto','lembrado','confiado'],obj:['vendas','comunidade'],custo:1,
+  oque:'Troca de audiência com quem fala com o mesmo público.',
+  como:v=>`Conteúdo conjunto, brinde cruzado ou oferta combinada entre ${v.N} e uma marca complementar. Cada um apresenta o outro para a sua base.`,
+  cap:'Oferta conjunta com cadastro.',kpi:'Contatos vindos da base parceira'},
+ {id:'comunidades',g:'rede',nome:'Comunidades que já existem',ato:'movimento',est:['desconhecido','visto','lembrado'],obj:['comunidade','vendas'],custo:1,
+  oque:'Grupos de WhatsApp, igrejas, clubes, grupos de corrida, redes de empreendedores.',
+  como:v=>`Não crie público do zero: vá aonde ${v.publicoCurto} já estão reunidos. Ofereça algo útil à comunidade (uma conversa, um material), sempre com autorização de quem lidera o grupo.`,
+  cap:'Material gratuito entregue mediante cadastro.',kpi:'Comunidades ativadas e contatos por comunidade'},
+ {id:'embaixadores',g:'rede',nome:'Programa de embaixadores e indicação',ato:'movimento',est:['confiado'],obj:['comunidade','vendas'],custo:1,
+  oque:'Quem já confia em você abre portas que você não alcança sozinho.',
+  como:v=>`Escolha de 10 a 20 pessoas que já gostam de ${v.N}. Dê a elas um kit, um link de indicação e reconhecimento público.`,
+  cap:'Link de indicação individual.',kpi:'Indicações por embaixador'},
+];
+const STATUS_AG = ['Prospectar','Contato feito','Negociando','Confirmado','Realizado','Descartado'];
+function scoreCanal(c){
+  const b=cur.b;let s=0;
+  if(b.objetivo&&c.obj.includes(b.objetivo))s+=2;
+  if(cur.estagio&&c.est.includes(cur.estagio))s+=2;
+  if(c.custo<=(b.orcamento||1))s+=1;
+  return s;
+}
+function vCanais(){
+  const v=V();
+  const ag=cur.agenda;
+  const conf=ag.filter(r=>r.status==='Confirmado'||r.status==='Realizado').length;
+  const capt=ag.reduce((s,r)=>s+(+r.contatos||0),0);
+  return `<div class="kicker">Passo 6 · Canais de presença</div>
+  <h1>Notoriedade se constrói <span class="hl">onde o público está reunido</span>.</h1>
+  <p class="lead">Post gera atenção; presença gera lembrança e confiança. Escolha os canais de aquisição: eventos próprios, eventos e espaços de parceiros, palcos de terceiros, mídia e comunidades. Depois, transforme a escolha numa agenda com nomes, datas e status.</p>
+  <div class="funnel">${['Exposição','Interesse','Contato capturado','Relacionamento','Cliente / indicação'].map((f,i)=>`<div class="fstep"><span>${i+1}</span>${f}</div>`).join('<div class="farr">→</div>')}</div>
+  <div class="diag" style="margin-bottom:22px"><b>Regra de ouro:</b> presença sem captura de contato é só aplauso. Cada canal abaixo vem com o seu jeito de capturar contato. O formulário com QR que você já usa nos workshops (<i>se-amostramento.html</i>) serve como modelo.</div>
+  ${Object.entries(GCAN).map(([g,gl])=>{
+    const list=CANAIS_AQ.filter(c=>c.g===g).sort((a,b)=>scoreCanal(b)-scoreCanal(a));
+    return `<h3>${gl}</h3><div class="refs">${list.map(c=>{const on=cur.presenca.includes(c.id);const sc=scoreCanal(c);
+      return `<div class="ref ${on?'on':''}"><div class="cs">${esc(c.nome)}</div><div class="mc">${esc(c.oque)}</div>
+      <div class="ap"><b>Como ativar</b>${esc(c.como(v))}</div>
+      <div class="ap"><b>Captura de contato</b>${esc(c.cap)}</div>
+      <div style="font-size:12px;color:var(--muted)"><b>Medir:</b> ${esc(c.kpi)}</div>
+      <div class="meta"><span class="tag">${ATOS.find(a=>a.k===c.ato).t}</span><span class="tag">${'$'.repeat(c.custo)}</span>${sc>=4?'<span class="tag fit">Muito compatível</span>':sc>=3?'<span class="tag fit">Compatível</span>':''}</div>
+      <button class="btn sm ${on?'':'gh'} pick" data-canal="${c.id}">${on?'✓ No plano':'+ Incluir no plano'}</button></div>`}).join('')}</div>`}).join('')}
+  <h3>Agenda de presença</h3>
+  <p style="color:var(--muted);font-size:14px;margin-bottom:12px">O pipeline de eventos e parceiros: quem procurar, quando e em que pé está. Selecionados: <b>${cur.presenca.length}</b> canais · Confirmados/realizados: <b>${conf}</b> · Contatos capturados: <b>${capt}</b></p>
+  <div class="card" style="overflow-x:auto;padding:14px">
+  ${ag.length?`<table class="ag"><thead><tr><th>Canal</th><th>Evento / parceiro</th><th>Data</th><th>Status</th><th>Contatos</th><th>Notas</th><th></th></tr></thead><tbody>
+  ${ag.map((r,i)=>`<tr><td><select class="in" data-ag="${i}|canal"><option value="">—</option>${CANAIS_AQ.map(c=>`<option value="${c.id}" ${r.canal===c.id?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></td>
+    <td><input class="in" data-ag="${i}|nome" value="${esc(r.nome)}" placeholder="Nome do evento ou parceiro"></td>
+    <td><input class="in" type="date" data-ag="${i}|data" value="${esc(r.data)}"></td>
+    <td><select class="in" data-ag="${i}|status">${STATUS_AG.map(s=>`<option ${r.status===s?'selected':''}>${s}</option>`).join('')}</select></td>
+    <td><input class="in" type="number" min="0" data-ag="${i}|contatos" value="${esc(r.contatos)}" style="width:80px"></td>
+    <td><input class="in" data-ag="${i}|notas" value="${esc(r.notas)}" placeholder="Contato, próximos passos"></td>
+    <td><button class="btn sm gh" data-agdel="${i}" title="Remover">×</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nenhum evento ou parceiro na agenda ainda.</div>'}
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="btn sm gh" id="agAdd">+ Adicionar linha</button><button class="btn sm" id="agGen">Criar linhas a partir dos canais escolhidos</button></div></div>
+  <p style="font-size:13px;color:var(--muted)">As propostas para curadorias, parceiros e empresas, o convite e o follow-up pós-evento estão prontos em <b>Peças › Eventos e parcerias</b>.</p>`;
+}
+function presencaSel(){return cur.presenca.map(id=>CANAIS_AQ.find(c=>c.id===id)).filter(Boolean)}
+
+/* ---------------- 7 PEÇAS ---------------- */
+const GRUPOS = {imprensa:'Imprensa',redes:'Redes sociais',whatsapp:'WhatsApp',presenca:'Eventos e parcerias',apoio:'Embaixadores e roteiros'};
 function gerarPecas(){
   const v=V(),b=cur.b;
   const refsSel=cur.refs.map(id=>REFS.find(r=>r.id===id)).filter(Boolean);
@@ -850,6 +997,105 @@ D-2: Rosto de ${v.resp} + "Dia ${v.data}."
 D-1: "Amanhã. Quem quer receber primeiro, responde aqui com 🙋"
 D-0: Arte de lançamento + link + "Chegou."`},
   /* APOIO */
+  /* EVENTOS E PARCERIAS */
+  {id:'pitch-curadoria',g:'presenca',t:'Proposta de palestra para curadoria de evento',s:'Curadoria recebe dezenas de propostas. Título forte, benefício para o público do evento e prova de que você entrega no palco.',
+   x:`ASSUNTO: Proposta de palestra para [nome do evento]: "${v.mote}"
+
+Olá, [nome da pessoa da curadoria]. Acompanho o [nome do evento] e acredito que tenho um tema que conversa diretamente com o público de vocês.
+
+TÍTULO: ${v.mote}
+SUBTÍTULO: Por que ${v.publicoCurto} competentes continuam invisíveis, e o que fazer a respeito.
+
+POR QUE ESSE TEMA AGORA: ${cap(v.publico)} ${v.dor}. ${crencaTxt}
+
+O QUE O PÚBLICO LEVA PARA CASA:
+1. [aprendizado prático 1]
+2. [aprendizado prático 2]
+3. [aprendizado prático 3]
+
+QUEM FALA: ${v.resp}. ${v.prova}
+
+FORMATO: palestra de [20/30/45] minutos ou participação em painel. Posso ajudar a divulgar o evento para a minha base.
+
+Envio vídeo de palestra anterior e fotos. Faz sentido conversarmos?
+
+${v.contato}`},
+  {id:'proposta-parceria',g:'presenca',t:'Proposta de parceria (co-evento ou co-marketing)',s:'Parceiro bom fala com o mesmo público e não concorre com você. Comece pelo que ele ganha.',
+   x:`Olá, [nome]! Tudo bem?
+
+Acompanho o trabalho da [marca parceira] e percebi que falamos com o mesmo público: ${v.publico}. Só que oferecemos coisas diferentes, e é aí que acho que dá para fazer algo bom juntos.
+
+A IDEIA: [um encontro / uma aula aberta / uma ocupação do espaço de vocês / um conteúdo conjunto] sobre "${v.mote}".
+
+O QUE A [marca parceira] GANHA:
+• Movimento e conteúdo novo para a sua base
+• Acesso ao meu público (${v.prova})
+• Divulgação conjunta em [canais]
+
+O QUE EU GANHO: chegar a pessoas que ainda não me conhecem.
+
+COMO FUNCIONARIA: dividimos divulgação e custos; os contatos captados ficam com as duas marcas (com consentimento dos participantes).
+
+Topa um café de 20 minutos para desenharmos juntos?
+
+${v.resp}`},
+  {id:'proposta-empresa',g:'presenca',t:'Proposta de palestra em empresa (in company)',s:'Para RH, liderança ou quem organiza eventos internos. Fale de resultado para a equipe, não de você.',
+   x:`ASSUNTO: Palestra para a equipe da [empresa]: ${v.mote}
+
+Olá, [nome]. Muitas empresas têm profissionais excelentes que o próprio mercado (e às vezes a própria empresa) não enxerga. Isso afeta vendas, retenção e reputação.
+
+Proponho uma palestra de [45/60] minutos para [convenção / integração / evento de fim de ano / semana temática]:
+
+"${v.mote}"
+• Por que ${v.publicoCurto} competentes ficam invisíveis
+• [aprendizado prático 1]
+• [aprendizado prático 2]
+
+FORMATO E INVESTIMENTO: [presencial/online] · [valor ou condição, ex.: inclui exemplares de ${v.N} para os participantes]
+
+QUEM CONDUZ: ${v.resp}. ${v.prova}
+
+Posso enviar o vídeo de uma palestra recente?
+
+${v.contato}`},
+  {id:'convite-evento',g:'presenca',t:'Convite para evento próprio (WhatsApp)',s:'Convite pessoal, nunca em massa. O nome da pessoa e o motivo de ela estar na lista fazem a diferença.',
+   x:`Oi, [nome]! Vou fazer um encontro pequeno e quero muito você lá.
+
+📍 ${v.local}
+🗓 ${v.data}, [horário]
+
+O tema: *${v.mote}*
+
+Lembrei de você porque [motivo específico]. Vão ser poucas pessoas, então preciso confirmar até [data].
+
+Posso contar com você? Se quiser levar alguém que tem tudo a ver com o tema, me fala o nome.`},
+  {id:'captura',g:'presenca',t:'Roteiro de captura de contato no evento',s:'Presença sem captura é só aplauso. Planeje como cada pessoa sai do evento conectada a você.',
+   x:`ANTES
+• QR code impresso (mesa, entrada, telão) apontando para um formulário curto: nome, WhatsApp, e-mail e uma pergunta ligada ao tema.
+• Formulário com consentimento claro para receber mensagens (LGPD).
+
+DURANTE
+• Na fala, dê um motivo para escanear AGORA: "Quem escanear recebe [material exclusivo / diagnóstico / capítulo] ainda hoje."
+• Último slide: QR grande + "${v.mote}".
+• Sorteio só entre quem se cadastrou.
+
+DEPOIS
+• Até 2h: mensagem de agradecimento com o material prometido.
+• Até 48h: convite para o próximo passo (${v.cta}).
+• Anotar na Agenda de presença quantos contatos o evento gerou.`},
+  {id:'followup',g:'presenca',t:'Follow-up pós-evento (WhatsApp, 3 mensagens)',s:'A maior parte do valor de um evento se perde no dia seguinte. Esta sequência evita isso.',
+   x:`MENSAGEM 1 (no mesmo dia)
+Oi, [nome]! Obrigado por estar no [evento] hoje. Como prometido, aqui está [material]: [link].
+Qual foi a ideia que mais ficou com você?
+
+MENSAGEM 2 (2 a 3 dias depois)
+[nome], lembrei de você: [conteúdo curto e útil ligado ao que a pessoa respondeu].
+Se fizer sentido, o próximo passo é ${v.cta}: ${v.link}
+
+MENSAGEM 3 (7 dias depois)
+Oi, [nome]! Vou fazer [próximo encontro / próxima turma] em [data]. Quer que eu guarde um lugar para você?
+E se conhecer alguém que precisa ouvir sobre "${v.mote}", pode me apresentar? 🙏`},
+  /* APOIO */
   {id:'kit',g:'apoio',t:'Kit embaixador / influenciador',s:'Embaixador não precisa de roteiro decorado. Precisa de liberdade, material pronto e um motivo.',
    x:`KIT EMBAIXADOR · ${v.N}
 
@@ -905,7 +1151,7 @@ ${v.N} · ${v.data}`},
 function vPecas(){
   const ps=gerarPecas();
   const list=ps.filter(p=>p.g===pieceTab);
-  return `<div class="kicker">Passo 6 · Peças</div>
+  return `<div class="kicker">Passo 7 · Peças</div>
   <h1>Textos prontos para <span class="hl">editar e publicar</span>.</h1>
   <p class="lead">Gerados a partir do briefing, do mote e das referências escolhidas. Edite à vontade: o que você muda fica salvo. Revise sempre os trechos entre [colchetes] e ajuste ao seu tom (${esc(cur.b.tom||'defina no briefing')}).</p>
   <div class="tabs">${Object.entries(GRUPOS).map(([k,l])=>`<button class="tab ${pieceTab===k?'on':''}" data-tab="${k}">${l}</button>`).join('')}</div>
@@ -914,7 +1160,7 @@ function vPecas(){
     <div class="ps">${esc(p.s)}</div><textarea data-piece="${p.id}">${esc(ed?cur.pecas[p.id]:p.x)}</textarea></div>`}).join('')}`;
 }
 
-/* ---------------- 7 PLANO ---------------- */
+/* ---------------- 8 PLANO ---------------- */
 const KPIS = {
   lancamento:[['Alcance do lançamento','Visualizações somadas nos 7 dias em torno da data'],['Menções espontâneas','Posts de outras pessoas citando o nome'],['Inscrições / pré-cadastros','Quantos entraram na lista antes da data'],['Matérias publicadas','Meta: 3 a 5 inserções de imprensa']],
   autoridade:[['Convites recebidos','Palestras, entrevistas, podcasts'],['Matérias e artigos','Inserções com o nome como fonte'],['Seguidores qualificados','Crescimento no público certo, não no total'],['Citações de terceiros','Quantas vezes outros usaram sua ideia/mote']],
@@ -922,10 +1168,13 @@ const KPIS = {
   comunidade:[['Participantes ativos','Quem fez a ação proposta (desafio, convite, envio)'],['Conteúdo gerado por terceiros','Posts e vídeos feitos pelo público'],['Membros na comunidade','Grupo / lista oficial'],['Retenção','Quem continua engajado após 30 dias']],
   reposicionamento:[['Percepção antes x depois','Mesma pergunta para 20 pessoas no início e no fim'],['Palavras associadas','Que palavras usam para descrever você'],['Novos públicos alcançados','Perfis que antes não chegavam'],['Menções ao mote','Uso espontâneo da frase da campanha']]
 };
+const KPIS_PRESENCA=[['Eventos e palcos por mês','Próprios, de parceiros e de terceiros'],['Contatos capturados por evento','Presença sem captura é só aplauso'],['Custo por contato','Investimento ÷ contatos capturados'],['Conversão de contato','% que vira cliente ou indicação em 60 dias'],['Convites espontâneos','Palcos e parcerias que chegaram sem você pedir']];
 function checklist(){
   const b=cur.b;
   return [
+    ['D-45','Mapear eventos, parceiros e palcos (Agenda de presença) e enviar propostas às curadorias'],
     ['D-30','Fechar briefing, mote e referências deste estúdio'],
+    ['D-21','Fechar parceiros de co-realização e espaços para ocupações'],
     ['D-28','Produzir identidade visual da campanha (cor, tipografia, elemento repetível)'],
     ['D-25','Listar 30 pessoas-chave e 10 jornalistas/veículos (com editoria)'],
     ['D-21','Iniciar Ato 1 (teasers e status)'],
@@ -934,11 +1183,12 @@ function checklist(){
     ['D-7','Release + confirmação do evento + mensagens pessoais'],
     ['D-1','Revisar links, estoque, página e quem filma o evento'],
     ['D-0','Lançamento: vídeo-manifesto, mensagem nos grupos, evento'],
-    ['D+1','Publicar melhores momentos e agradecer em público'],
+    ['D+1','Publicar melhores momentos, agradecer em público e enviar follow-up aos contatos capturados'],
     ['D+7','Primeira medição dos KPIs e ajuste da rota'],
     ['D+15','Iniciar Ato 4 (mecânica de participação)'],
-    ['D+30','Relatório: o que funcionou, o que cortar, próximo ritual'],
-  ].map(([d,t],i)=>{const k='c'+i;const dt=b.data&&d!=='D-0'?` (${dataCurta(b.data,+d.slice(1).replace('+',''))})`:(b.data?` (${dataCurta(b.data,0)})`:'');
+    ['D+30','Relatório: contatos por canal, o que funcionou, o que cortar, próximo ritual'],
+    ['D+45','Rodada de palestras em empresas, entidades e eventos de terceiros'],
+  ].map(([d,t],i)=>{const k='c'+d+t.slice(0,8);const dt=b.data&&d!=='D-0'?` (${dataCurta(b.data,+d.slice(1).replace('+',''))})`:(b.data?` (${dataCurta(b.data,0)})`:'');
     return `<li><input type="checkbox" data-check="${k}" ${cur.check[k]?'checked':''}><span><b>${d}${dt}</b> · ${t}</span></li>`}).join('');
 }
 function promptMestre(){
@@ -968,21 +1218,27 @@ MOTE: ${v.mote}
 REFERÊNCIAS CRUZADAS ESCOLHIDAS
 ${refsSel.map(r=>`- ${r.caso} (${r.segL}, ${r.ano}): ${r.mec} → aplicação: ${r.ap(v)}`).join('\n')||'- (nenhuma escolhida)'}
 
+CANAIS DE PRESENÇA ESCOLHIDOS (aquisição)
+${presencaSel().map(c=>`- ${c.nome}: ${c.como(v)} Captura: ${c.cap}`).join('\n')||'- (nenhum escolhido)'}
+
 TAREFA
 1. Critique o mote e proponha 3 alternativas mais afiadas.
 2. Proponha 3 ideias de ativação disruptivas, cada uma inspirada num segmento diferente do nosso, com custo estimado e o que vira notícia.
 3. Reescreva o release, o carrossel e a mensagem de WhatsApp no tom indicado, sem clichês de publicidade.
 4. Liste 10 jornalistas/veículos/podcasts por tipo (não invente nomes de pessoas; descreva o perfil) e o ângulo de pauta para cada um.
-5. Aponte os 3 maiores riscos da campanha e como evitá-los.`;
+5. Monte um calendário de presença de 90 dias: eventos próprios, eventos de parceiros e palcos de terceiros (descreva perfis de eventos e parceiros, sem inventar nomes), com o mecanismo de captura de contato de cada um.
+6. Aponte os 3 maiores riscos da campanha e como evitá-los.`;
 }
 function vPlano(){
   const b=cur.b,k=KPIS[b.objetivo]||KPIS.lancamento;
-  return `<div class="kicker">Passo 7 · Plano e métricas</div>
+  return `<div class="kicker">Passo 8 · Plano e métricas</div>
   <h1>Do papel para a <span class="hl">rua</span>.</h1>
   <p class="lead">Checklist com datas, indicadores para saber se está funcionando e um prompt completo para aprofundar a campanha com IA (Claude, por exemplo).</p>
   <h3>Checklist</h3><div class="card"><ul class="check">${checklist()}</ul></div>
   <h3>Indicadores (${(OBJETIVOS.find(o=>o[0]===b.objetivo)||['','Lançamento'])[1]})</h3>
   <div class="kpis">${k.map(([t,d])=>`<div class="kpi"><b>${t}</b><span>${d}</span></div>`).join('')}</div>
+  <h3>Indicadores de presença</h3>
+  <div class="kpis">${KPIS_PRESENCA.map(([t,d])=>`<div class="kpi"><b>${t}</b><span>${d}</span></div>`).join('')}</div>
   <h3>Prompt mestre para IA</h3>
   <div class="piece"><div class="ph"><div class="pt">Cole em uma conversa com a IA para expandir a campanha</div><button class="btn sm" id="copyPrompt">Copiar prompt</button></div>
   <textarea id="promptBox" style="min-height:320px" readonly>${esc(promptMestre())}</textarea></div>`;
@@ -1000,16 +1256,22 @@ document.getElementById('main').addEventListener('click',e=>{
   if(t.dataset.reset){delete cur.pecas[t.dataset.reset];save();renderMain()}
   if(t.id==='copyPrompt')copy(document.getElementById('promptBox').value);
   if(t.dataset.check){cur.check[t.dataset.check]=t.checked;save()}
+  if(t.dataset.canal){const i=cur.presenca.indexOf(t.dataset.canal);i<0?cur.presenca.push(t.dataset.canal):cur.presenca.splice(i,1);save();renderMain();renderSide()}
+  if(t.id==='agAdd'){cur.agenda.push({canal:'',nome:'',data:'',status:'Prospectar',contatos:'',notas:''});save();renderMain()}
+  if(t.id==='agGen'){const has=cur.agenda.map(r=>r.canal);presencaSel().filter(c=>!has.includes(c.id)).forEach(c=>cur.agenda.push({canal:c.id,nome:'',data:'',status:'Prospectar',contatos:'',notas:''}));save();renderMain();toast('Agenda atualizada')}
+  if(t.dataset.agdel!=null){cur.agenda.splice(+t.dataset.agdel,1);save();renderMain()}
 });
 document.getElementById('main').addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='tensao'){cur.tensao=t.value;save()}
   if(t.id==='moteIn'){cur.mote=t.value;cur.moteFormula='';save();document.getElementById('moteView').textContent=t.value||'Escolha ou escreva o seu';document.querySelectorAll('.mote').forEach(m=>m.classList.remove('on'))}
   if(t.dataset.piece){cur.pecas[t.dataset.piece]=t.value;save()}
+  if(t.dataset.ag){const [i,f]=t.dataset.ag.split('|');cur.agenda[+i][f]=t.value;save()}
 });
 document.getElementById('main').addEventListener('change',e=>{
   if(e.target.id==='fTema'){refFilter.tema=e.target.value;renderMain()}
   if(e.target.id==='moteIn')renderSide();
+  if(e.target.dataset.ag&&/status|contatos/.test(e.target.dataset.ag))renderMain();
 });
 function copy(txt){navigator.clipboard.writeText(txt).then(()=>toast('Copiado!'),()=>toast('Não foi possível copiar'))}
 
@@ -1025,9 +1287,11 @@ function exportMd(){
   md+=`## 4. Narrativa em 5 atos\n\n`+ATOS.map(a=>{const ideas=refsSel.filter(r=>r.ato===a.k);
     const q=b.data?(a.ate===null?`a partir de ${dataCurta(b.data,a.de)}`:`${dataCurta(b.data,a.de)} a ${dataCurta(b.data,a.ate)}`):'';
     return `### ${a.n}: ${a.t}${q?` (${q})`:''}\n${a.obj}\n\n**Peças:** ${ac[a.k].pecas.join('; ')}\n\n**Canais:** ${ac[a.k].canais.join(', ')}\n${ideas.map(r=>`\n> Ideia emprestada (${r.caso}): ${r.ap(v)}\n`).join('')}`}).join('\n')+'\n';
-  md+=`## 5. Peças\n\n`+ps.map(p=>`### ${p.t}\n_${p.s}_\n\n\`\`\`\n${cur.pecas[p.id]??p.x}\n\`\`\`\n`).join('\n');
-  md+=`\n## 6. Indicadores\n\n`+(KPIS[b.objetivo]||KPIS.lancamento).map(([t,d])=>`- **${t}:** ${d}`).join('\n');
-  md+=`\n\n## 7. Prompt mestre para IA\n\n\`\`\`\n${promptMestre()}\n\`\`\`\n`;
+  md+=`## 5. Canais de presença\n\n`+(presencaSel().map(c=>`### ${c.nome}\n- **Como ativar:** ${c.como(v)}\n- **Captura de contato:** ${c.cap}\n- **Medir:** ${c.kpi}\n`).join('\n')||'_Nenhum canal escolhido._\n')+'\n';
+  if(cur.agenda.length)md+=`### Agenda de presença\n\n| Canal | Evento / parceiro | Data | Status | Contatos | Notas |\n|---|---|---|---|---|---|\n`+cur.agenda.map(r=>`| ${(CANAIS_AQ.find(c=>c.id===r.canal)||{nome:''}).nome} | ${r.nome||''} | ${r.data?dataCurta(r.data,0):''} | ${r.status} | ${r.contatos||0} | ${(r.notas||'').replace(/\|/g,'/')} |`).join('\n')+'\n\n';
+  md+=`## 6. Peças\n\n`+ps.map(p=>`### ${p.t}\n_${p.s}_\n\n\`\`\`\n${cur.pecas[p.id]??p.x}\n\`\`\`\n`).join('\n');
+  md+=`\n## 7. Indicadores\n\n`+(KPIS[b.objetivo]||KPIS.lancamento).concat(KPIS_PRESENCA).map(([t,d])=>`- **${t}:** ${d}`).join('\n');
+  md+=`\n\n## 8. Prompt mestre para IA\n\n\`\`\`\n${promptMestre()}\n\`\`\`\n`;
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'}));
   a.download='campanha-'+(b.nome||'sem-nome').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-')+'.md';
@@ -1057,6 +1321,12 @@ function exemploLivro(){
   c.tensao='No Nordeste, quem "se amostra" é malvisto: aprendemos que humildade é ficar calado. No mercado, quem fica calado não é encontrado.';
   c.refs=['samba','reforco','cadeira','convite','cordel','wrapped'];
   c.mote='Se amostrar não é defeito. É método.';
+  c.presenca=['lancamento','workshop','mesa','incompany','entidades','palestra','cruzado','podcasts','comunidades'];
+  c.agenda=[
+    {canal:'lancamento',nome:'Apresentação dos Reforços (lançamento)',data:c.b.data,status:'Negociando',contatos:'',notas:'Definir local e cordelista'},
+    {canal:'entidades',nome:'[associação comercial / CDL / conselho profissional]',data:'',status:'Prospectar',contatos:'',notas:'Café temático para associados'},
+    {canal:'incompany',nome:'[empresa com convenção de vendas]',data:'',status:'Prospectar',contatos:'',notas:'Palestra + exemplares para a equipe'},
+    {canal:'cruzado',nome:'[festival ou evento de outro segmento]',data:'',status:'Prospectar',contatos:'',notas:'Ativação "Se amostre em 30s"'}];
   return c;
 }
 
@@ -1074,6 +1344,7 @@ document.getElementById('bExport').onclick=exportMd;
 
 /* ---------------- INÍCIO ---------------- */
 if(!DB.camps.length){DB.camps.push(exemploLivro())}
+DB.camps.forEach(c=>{c.presenca=c.presenca||[];c.agenda=c.agenda||[]});
 cur=DB.camps.find(c=>c.id===DB.cur)||DB.camps[0];
 save();renderTop();renderSide();renderMain();
 </script>
