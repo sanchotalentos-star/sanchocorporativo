@@ -124,6 +124,11 @@ export default async function Hoje() {
         )}
       </section>
 
+      <Link href="/prospeccao" className="flex items-center justify-between rounded-2xl border border-marca/40 bg-marca/10 p-4">
+        <span><b className="block">🔎 Buscar novas oportunidades</b><span className="text-xs text-suave">O agente pesquisa empresas com motivo para contratar agora</span></span>
+        <span aria-hidden className="text-xl">→</span>
+      </Link>
+
       <section className="rounded-2xl bg-superficie p-4 border border-borda">
         <h2 className="titulo text-lg">Metas da semana</h2>
         {minhasSemana.length === 0 ? (
