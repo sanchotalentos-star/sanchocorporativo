@@ -5,6 +5,7 @@ import { agenteAtual, supabaseServidor } from "@/lib/supabase/server";
 const ITENS = [
   { href: "/painel", rotulo: "Painel da gestão", desc: "Faturamento, projeção, semáforo do time", gestor: true },
   { href: "/metas", rotulo: "Metas", desc: "Base, desafio e superação · funil reverso", gestor: true },
+  { href: "/prospeccao", rotulo: "🔎 Prospecção ativa", desc: "Agente de inteligência de mercado: novas oportunidades com contexto e contato" },
   { href: "/pipeline", rotulo: "Pipeline", desc: "Espelho do RD Station" },
   { href: "/time", rotulo: "Quem faz o quê", desc: "Atribuições, divisão do comercial e quem atende cada oportunidade" },
 ];
