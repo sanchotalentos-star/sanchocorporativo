@@ -29,10 +29,13 @@ export async function salvarMeta(e: {
   if (eu?.papel !== "gestor") return { ok: false, erro: "Só a gestão edita metas." };
   const valido = (n: number | null) => n === null || (Number.isFinite(n) && n >= 0);
   if (![e.base, e.desafio, e.superacao].every(valido)) return { ok: false, erro: "Valores inválidos." };
-  if (e.base !== null && ((e.desafio !== null && e.desafio < e.base) || (e.superacao !== null && e.desafio !== null && e.superacao < e.desafio))) {
-    return { ok: false, erro: "Use base ≤ desafio ≤ superação." };
-  }
   const sb = await supabaseServidor();
+  const { data: met } = await sb.from("metricas").select("direcao").eq("codigo", e.metrica).maybeSingle();
+  const menor = met?.direcao === "menor_melhor"; // ex.: ciclo de venda, negociações paradas
+  const fora = (a: number | null, b: number | null) => a !== null && b !== null && (menor ? b > a : b < a);
+  if (e.base !== null && (fora(e.base, e.desafio) || fora(e.desafio ?? e.base, e.superacao))) {
+    return { ok: false, erro: menor ? "Quanto menor, melhor: use base ≥ desafio ≥ superação." : "Use base ≤ desafio ≤ superação." };
+  }
   let del = sb.from("metas").delete().eq("metrica", e.metrica).eq("periodo", e.periodo).eq("inicio", e.inicio);
   del = e.agenteId ? del.eq("agente_id", e.agenteId) : del.is("agente_id", null);
   const { error: errDel } = await del;
