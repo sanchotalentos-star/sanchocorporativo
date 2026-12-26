@@ -11,15 +11,41 @@ const PRINCIPAIS = [
   { tipo: "followup", rotulo: "Follow-up", emoji: "🔁" },
   { tipo: "reuniao_agendada", rotulo: "Reunião marcada", emoji: "🗓️" },
 ];
-const OUTROS = [
-  { tipo: "reuniao_realizada", rotulo: "Reunião feita", emoji: "🤝" },
-  { tipo: "briefing", rotulo: "Briefing", emoji: "📝" },
-  { tipo: "indicacao_solicitada", rotulo: "Pedi indicação", emoji: "🙋" },
-  { tipo: "indicacao_recebida", rotulo: "Recebi indicação", emoji: "🎁" },
-  { tipo: "cliente_reativado", rotulo: "Cliente reativado", emoji: "♻️" },
+const GRUPOS = [
+  { titulo: "Prospecção ativa", tipos: [
+    { tipo: "empresa_mapeada", rotulo: "Mapeei empresa", emoji: "🔎" },
+    { tipo: "decisor_identificado", rotulo: "Achei decisor", emoji: "👤" },
+    { tipo: "portfolio_enviado", rotulo: "Enviei o cast", emoji: "📂" },
+    { tipo: "data_reservada", rotulo: "Pré-reservei data", emoji: "📌" },
+    { tipo: "evento_networking", rotulo: "Evento / feira", emoji: "🎪" },
+  ] },
+  { titulo: "Funil e relacionamento", tipos: [
+    { tipo: "reuniao_realizada", rotulo: "Reunião feita", emoji: "🤝" },
+    { tipo: "briefing", rotulo: "Briefing", emoji: "📝" },
+    { tipo: "indicacao_solicitada", rotulo: "Pedi indicação", emoji: "🙋" },
+    { tipo: "indicacao_recebida", rotulo: "Recebi indicação", emoji: "🎁" },
+    { tipo: "cliente_reativado", rotulo: "Cliente reativado", emoji: "♻️" },
+  ] },
+  { titulo: "Entregas dos agenciados", tipos: [
+    { tipo: "roteiro_enviado", rotulo: "Roteiro enviado", emoji: "📜" },
+    { tipo: "gravacao_realizada", rotulo: "Gravação feita", emoji: "🎬" },
+    { tipo: "entrega_realizada", rotulo: "Entrega feita", emoji: "✅" },
+    { tipo: "conteudo_publicado", rotulo: "Conteúdo publicado", emoji: "📣" },
+    { tipo: "pos_venda", rotulo: "Pós-venda", emoji: "⭐" },
+  ] },
 ];
 
 type Cliente = { id: string; nome: string };
+type Tipo = { tipo: string; rotulo: string; emoji: string };
+
+function BotaoTipo({ t, ativo, onClick }: { t: Tipo; ativo: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick}
+      className={`rounded-2xl border p-3 text-center text-[13px] leading-tight active:scale-95 ${ativo ? "border-marca bg-marca/15 font-semibold" : "border-borda"}`}>
+      <span className="block text-xl">{t.emoji}</span>{t.rotulo}
+    </button>
+  );
+}
 
 export function LancamentoRapido({ recentes, todos }: { recentes: Cliente[]; todos: Cliente[] }) {
   const router = useRouter();
@@ -28,6 +54,7 @@ export function LancamentoRapido({ recentes, todos }: { recentes: Cliente[]; tod
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [busca, setBusca] = useState("");
   const [maisTipos, setMaisTipos] = useState(false);
+  const [noPrazo, setNoPrazo] = useState<boolean | null>(null);
   const [detalhes, setDetalhes] = useState(false);
   const [proximo, setProximo] = useState("");
   const [quando, setQuando] = useState<string | null>(null);
@@ -52,13 +79,13 @@ export function LancamentoRapido({ recentes, todos }: { recentes: Cliente[]; tod
   }, [busca, recentes, todos]);
 
   function limpar() {
-    setTipo(null); setCliente(null); setBusca(""); setDetalhes(false); setProximo(""); setQuando(null); setMaisTipos(false);
+    setNoPrazo(null); setTipo(null); setCliente(null); setBusca(""); setDetalhes(false); setProximo(""); setQuando(null); setMaisTipos(false);
   }
 
   function salvar() {
     if (!tipo) return;
     iniciar(async () => {
-      const r = await lancarAtividade({ tipo, clienteId: cliente?.id, proximoPasso: proximo, proximoPassoEm: quando });
+      const r = await lancarAtividade({ tipo, clienteId: cliente?.id, proximoPasso: proximo, proximoPassoEm: quando, noPrazo: tipo === "entrega_realizada" ? noPrazo : null });
       if (r.ok) {
         limpar();
         setAberto(false);
@@ -93,14 +120,29 @@ export function LancamentoRapido({ recentes, todos }: { recentes: Cliente[]; tod
             <h2 className="titulo text-2xl">O que você fez?</h2>
 
             <div className="mt-3 grid grid-cols-3 gap-2">
-              {[...PRINCIPAIS, ...(maisTipos ? OUTROS : [])].map((t) => (
-                <button key={t.tipo} onClick={() => setTipo(t.tipo)}
-                  className={`rounded-2xl border p-3 text-center text-[13px] leading-tight active:scale-95 ${tipo === t.tipo ? "border-marca bg-marca/15 font-semibold" : "border-borda"}`}>
-                  <span className="block text-xl">{t.emoji}</span>{t.rotulo}
-                </button>
-              ))}
+              {PRINCIPAIS.map((t) => <BotaoTipo key={t.tipo} t={t} ativo={tipo === t.tipo} onClick={() => setTipo(t.tipo)} />)}
             </div>
+            {maisTipos && GRUPOS.map((g) => (
+              <div key={g.titulo} className="mt-3">
+                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-suave">{g.titulo}</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {g.tipos.map((t) => <BotaoTipo key={t.tipo} t={t} ativo={tipo === t.tipo} onClick={() => setTipo(t.tipo)} />)}
+                </div>
+              </div>
+            ))}
             {!maisTipos && <button onClick={() => setMaisTipos(true)} className="mt-2 text-sm text-marca-escura font-medium">+ outros tipos</button>}
+
+            {tipo === "entrega_realizada" && (
+              <div className="mt-4">
+                <p className="text-sm font-medium">Foi na data combinada?</p>
+                <div className="mt-2 flex gap-2">
+                  {([[true, "No prazo"], [false, "Atrasou"]] as const).map(([v, r]) => (
+                    <button key={r} type="button" onClick={() => setNoPrazo(noPrazo === v ? null : v)}
+                      className={`flex-1 rounded-xl border py-2 text-sm ${noPrazo === v ? "border-marca bg-marca/15 font-semibold" : "border-borda"}`}>{r}</button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {tipo && (
               <div className="mt-5">

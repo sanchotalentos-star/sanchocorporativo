@@ -5,6 +5,10 @@ import { agenteAtual, supabaseServidor } from "@/lib/supabase/server";
 const TIPOS_ATIVIDADE = [
   "ligacao", "ligacao_efetiva", "whatsapp", "email", "followup", "reuniao_agendada",
   "reuniao_realizada", "briefing", "indicacao_solicitada", "indicacao_recebida", "cliente_reativado",
+  // prospecção ativa
+  "empresa_mapeada", "decisor_identificado", "portfolio_enviado", "data_reservada", "evento_networking",
+  // entregas dos agenciados
+  "roteiro_enviado", "gravacao_realizada", "entrega_realizada", "conteudo_publicado", "pos_venda",
 ] as const;
 
 export type ResultadoAcao = { ok: true } | { ok: false; erro: string };
@@ -15,6 +19,7 @@ export async function lancarAtividade(entrada: {
   resultado?: string | null;
   proximoPasso?: string | null;
   proximoPassoEm?: string | null;
+  noPrazo?: boolean | null;
 }): Promise<ResultadoAcao> {
   const agente = await agenteAtual();
   if (!agente) return { ok: false, erro: "Sessão expirada. Entre de novo." };
@@ -27,6 +32,7 @@ export async function lancarAtividade(entrada: {
     resultado: entrada.resultado?.trim() || null,
     proximo_passo: entrada.proximoPasso?.trim() || null,
     proximo_passo_em: entrada.proximoPassoEm || null,
+    no_prazo: entrada.tipo === "entrega_realizada" && typeof entrada.noPrazo === "boolean" ? entrada.noPrazo : null,
     fonte: "manual",
   });
   if (error) return { ok: false, erro: "Não foi possível salvar. Tente de novo." };

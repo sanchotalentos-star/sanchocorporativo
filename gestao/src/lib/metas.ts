@@ -18,6 +18,8 @@ export type LinhaMeta = {
   porDia: number;
   nivel: "superacao" | "desafio" | "base" | null; // nível já atingido
   proximoAlvo: { nivel: "base" | "desafio" | "superacao"; valor: number } | null;
+  direcao: "maior_melhor" | "menor_melhor"; // menor_melhor: ciclo de venda, negociações paradas…
+  acumula: boolean;                          // soma no período (sim) ou taxa/foto do momento (não)
 };
 
 export type Realizado = Map<string, Map<string, number>>; // agente → métrica → valor
@@ -47,7 +49,7 @@ export async function carregarMetas(sb: SupabaseClient, tipo: "semana" | "mes", 
   const p: Periodo = calcPeriodo(tipo, hoje);
   const [{ data: metas, error }, { data: metricas }, realizado, { data: conf }, { data: ags }] = await Promise.all([
     sb.from("metas").select("agente_id, metrica, valor_base, valor_desafio, valor_superacao").eq("periodo", tipo).eq("inicio", p.inicio),
-    sb.from("metricas").select("codigo, nome, grupo, unidade, ordem").order("ordem"),
+    sb.from("metricas").select("codigo, nome, grupo, unidade, ordem, direcao, acumula").order("ordem"),
     carregarRealizado(sb, p.inicio, p.fim),
     sb.from("configuracoes").select("valor").eq("chave", "metricas_por_agente").maybeSingle(),
     sb.from("agentes").select("id, rd_nome_agente"),
@@ -69,18 +71,24 @@ export async function carregarMetas(sb: SupabaseClient, tipo: "semana" | "mes", 
     const base = Number(m.valor_base);
     const desafio = m.valor_desafio === null ? null : Number(m.valor_desafio);
     const superacao = m.valor_superacao === null ? null : Number(m.valor_superacao);
+    const i = info.get(m.metrica);
+    const menor = i?.direcao === "menor_melhor";
+    const acumula = i?.acumula !== false;
     const r = ritmo(real, base, p.uteisPassados, p.uteisTotais);
-    const nivel = superacao !== null && real >= superacao ? "superacao" : desafio !== null && real >= desafio ? "desafio" : real >= base ? "base" : null;
+    // quanto menor, melhor: atingir = ficar abaixo do limite; taxas não usam ritmo diário
+    const bate = (alvo: number | null) => alvo !== null && (menor ? real <= alvo : real >= alvo);
+    const nivel = bate(superacao) ? "superacao" : bate(desafio) ? "desafio" : bate(base) ? "base" : null;
+    const farolLinha: Farol = menor ? farol(atingimento(real, base, true)) : acumula ? r.farol : farol(atingimento(real, base));
     const proximoAlvo =
       nivel === null ? { nivel: "base" as const, valor: base }
       : nivel === "base" && desafio !== null ? { nivel: "desafio" as const, valor: desafio }
       : nivel === "desafio" && superacao !== null ? { nivel: "superacao" as const, valor: superacao }
       : null;
-    const i = info.get(m.metrica);
     return {
       agenteId: m.agente_id, metrica: m.metrica, nome: i?.nome ?? m.metrica, grupo: i?.grupo ?? "", unidade: i?.unidade ?? "quantidade",
-      base, desafio, superacao, realizado: real, pctFinal: atingimento(real, base), farolRitmo: r.farol,
-      falta: r.falta, porDia: r.porDiaNecessario, nivel, proximoAlvo,
+      base, desafio, superacao, realizado: real, pctFinal: atingimento(real, base, menor), farolRitmo: farolLinha,
+      falta: menor ? Math.max(0, real - base) : Math.max(0, base - real), porDia: acumula && !menor ? r.porDiaNecessario : 0,
+      nivel, proximoAlvo, direcao: menor ? "menor_melhor" : "maior_melhor", acumula,
     };
   });
   linhas.sort((a, b) => (info.get(a.metrica)?.ordem ?? 0) - (info.get(b.metrica)?.ordem ?? 0));

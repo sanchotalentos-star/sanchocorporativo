@@ -4,7 +4,10 @@ import { useRouter } from "next/navigation";
 import { salvarIndicadores } from "@/app/(app)/metas/acoes";
 
 type Metrica = { codigo: string; nome: string; grupo: string };
-const GRUPOS: Record<string, string> = { atividade: "Atividades", avanco: "Avanço", proposta: "Proposta", fechamento: "Fechamento", relacionamento: "Relacionamento" };
+const GRUPOS: Record<string, string> = {
+  atividade: "Atividades", prospeccao: "Prospecção ativa", avanco: "Avanço", proposta: "Proposta", fechamento: "Fechamento",
+  relacionamento: "Relacionamento", execucao: "Execução e entregas", gestao: "Gestão do time",
+};
 
 /** Botão + painel para escolher os indicadores de um agente (semana e mês). */
 export function EditorIndicadores({ rdNome, nome, metricas, semana, mes }: { rdNome: string; nome: string; metricas: Metrica[]; semana: string[]; mes: string[] }) {
