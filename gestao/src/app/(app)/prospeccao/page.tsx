@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BuscaInteligencia } from "@/components/BuscaInteligencia";
+import { BuscaOrganica } from "@/components/BuscaOrganica";
 import { CartaoProspeccao, type Prospeccao } from "@/components/CartaoProspeccao";
 import { agenteAtual, supabaseServidor } from "@/lib/supabase/server";
 
@@ -21,9 +22,11 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
     <div className="space-y-5">
       <header>
         <h1 className="titulo text-3xl">Prospecção ativa</h1>
-        <p className="text-sm text-suave">Oportunidades novas pesquisadas na internet. Tocar em &quot;Vou abordar&quot; conta como empresa mapeada e decisor identificado nas suas metas.</p>
+        <p className="text-sm text-suave">Ache empresas com motivo para contratar agora. Tocar em &quot;Vou abordar&quot; conta como empresa mapeada e decisor identificado nas suas metas.</p>
       </header>
-      <BuscaInteligencia talentos={(tals ?? []).map((t) => t.nome)} />
+      <BuscaOrganica talentos={(tals ?? []).map((t) => t.nome)} />
+      {/* Agente com IA (pago): aparece só quando a chave da API do Claude estiver configurada no servidor */}
+      {process.env.ANTHROPIC_API_KEY && <BuscaInteligencia talentos={(tals ?? []).map((t) => t.nome)} />}
       <nav className="flex gap-2 overflow-x-auto -mx-4 px-4">
         {FILTROS.map(([s, r]) => (
           <Link key={s} href={`/prospeccao?status=${s}`} className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-sm ${status === s ? "bg-texto text-white border-texto" : "border-borda bg-superficie"}`}>{r}</Link>
@@ -32,7 +35,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
       <div className="grid gap-3 md:grid-cols-2">
         {lista.map((p) => <CartaoProspeccao key={p.id} p={p} />)}
       </div>
-      {lista.length === 0 && <p className="text-center text-sm text-suave">Nada por aqui ainda. Use o agente acima para buscar oportunidades.</p>}
+      {lista.length === 0 && <p className="text-center text-sm text-suave">Nada por aqui ainda. Use a busca acima para encontrar oportunidades.</p>}
       <p className="text-center text-[11px] text-suave">Só dados profissionais públicos, sempre com a fonte. Confira as informações antes do contato.</p>
     </div>
   );
