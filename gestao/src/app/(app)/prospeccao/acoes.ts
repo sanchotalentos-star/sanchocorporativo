@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { buscarNoticias, cargoDecisor, mensagemAbordagem, type FiltrosOrganicos, type Noticia } from "@/lib/buscaOrganica";
 import { buscarOportunidades, ErroInteligencia, type FiltrosBusca } from "@/lib/inteligencia";
 import { agenteAtual, supabaseServidor } from "@/lib/supabase/server";
 
@@ -52,5 +53,44 @@ export async function mudarStatus(id: string, status: "abordando" | "descartada"
   }
   revalidatePath("/prospeccao");
   revalidatePath("/hoje");
+  return { ok: true };
+}
+
+// ---------- Busca gratuita (Google Notícias) ----------
+
+export async function buscarOrganico(f: FiltrosOrganicos): Promise<{ ok: true; noticias: Noticia[] } | { ok: false; erro: string }> {
+  const eu = await agenteAtual();
+  if (!eu) return { ok: false, erro: "Sessão expirada. Entre de novo." };
+  const noticias = await buscarNoticias({ servico: limpa(f.servico), segmento: limpa(f.segmento), regiao: limpa(f.regiao) || "Ceará", ocasiao: limpa(f.ocasiao) });
+  return noticias.length ? { ok: true, noticias } : { ok: false, erro: "Nenhuma notícia encontrada. Tente outra ocasião, segmento ou uma região maior." };
+}
+
+export async function salvarDaNoticia(e: {
+  noticia: Noticia; empresa: string; talento?: string; servico?: string; filtros: FiltrosOrganicos;
+}): Promise<{ ok: boolean; erro?: string }> {
+  const eu = await agenteAtual();
+  if (!eu) return { ok: false, erro: "Sessão expirada." };
+  const empresa = limpa(e.empresa, 120);
+  if (!empresa) return { ok: false, erro: "Informe a empresa." };
+  if (!/^https:\/\//.test(e.noticia.link)) return { ok: false, erro: "Notícia inválida." };
+  const servico = limpa(e.servico) || limpa(e.filtros.servico);
+  const talento = limpa(e.talento) || undefined;
+  const dataTxt = e.noticia.data ? new Date(e.noticia.data).toLocaleDateString("pt-BR") : "";
+  const sb = await supabaseServidor();
+  const { error } = await sb.from("prospeccoes_sugeridas").insert({
+    agente_id: eu.id,
+    busca: { origem: "noticias", ...e.filtros },
+    empresa,
+    segmento: limpa(e.filtros.segmento) || null,
+    cidade: limpa(e.filtros.regiao) || null,
+    contexto: `${limpa(e.noticia.titulo, 300)} (${limpa(e.noticia.fonte)}${dataTxt ? ", " + dataTxt : ""})`,
+    talentos_sugeridos: talento ? [talento] : [],
+    servico_sugerido: servico || null,
+    decisor_cargo: cargoDecisor(servico || ""),
+    abordagem: mensagemAbordagem({ consultora: eu.nome, empresa, gatilho: limpa(e.noticia.titulo, 200), talento, servico }),
+    fontes: [e.noticia.link],
+  });
+  if (error) return { ok: false, erro: "Não foi possível salvar." };
+  revalidatePath("/prospeccao");
   return { ok: true };
 }

@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { mudarStatus } from "@/app/(app)/prospeccao/acoes";
+import { linksDecisor } from "@/lib/buscaOrganica";
 
 export type Prospeccao = {
   id: string; empresa: string; segmento: string | null; cidade: string | null; contexto: string; por_que_sancho: string | null;
@@ -40,6 +41,11 @@ export function CartaoProspeccao({ p }: { p: Prospeccao }) {
       <div className="mt-3 rounded-xl bg-fundo p-3 text-sm">
         <p><b>Quem decide:</b> {p.decisor_nome ? `${p.decisor_nome} · ` : ""}{p.decisor_cargo || "não identificado"}
           {link(p.decisor_perfil_url) && <> · <a href={p.decisor_perfil_url!} target="_blank" rel="noreferrer" className="underline">perfil</a></>}</p>
+        {!p.decisor_nome && (() => { const l = linksDecisor(p.empresa, p.decisor_cargo || "RH / Marketing / Eventos"); return (
+          <p className="mt-1 text-xs"><b>Achar o decisor:</b>{" "}
+            <a href={l.linkedin} target="_blank" rel="noreferrer" className="underline">no LinkedIn</a> ·{" "}
+            <a href={l.contato} target="_blank" rel="noreferrer" className="underline">contato da empresa</a></p>
+        ); })()}
         <p className="mt-1"><b>Contato público:</b> {p.contato_publico ? (contatoUrl ? <a href={contatoUrl} target="_blank" rel="noreferrer" className="underline">{dominio(contatoUrl)}</a> : p.contato_publico) : "não encontrado"}</p>
       </div>
       {p.abordagem && (
