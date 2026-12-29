@@ -4,6 +4,7 @@ import { BarraMeta } from "@/components/BarraMeta";
 import { LancamentoRapido } from "@/components/LancamentoRapido";
 import { brl } from "@/lib/farol";
 import { carregarMetas } from "@/lib/metas";
+import { carregarReceita, MOTIVO } from "@/lib/receita";
 import { dataBR, hojeISO, somarDias } from "@/lib/periodo";
 import { agenteAtual, supabaseServidor } from "@/lib/supabase/server";
 
@@ -15,7 +16,7 @@ export default async function Hoje() {
   const { data: confParada } = await sb.from("configuracoes").select("valor").eq("chave", "dias_oportunidade_parada").maybeSingle();
   const diasParada = Number(confParada?.valor ?? 7);
 
-  const [semana, mes, streak, followups, paradas, recentesAtiv, clientes, hojeQtd, tarefasRD] = await Promise.all([
+  const [semana, mes, streak, followups, paradas, recentesAtiv, clientes, hojeQtd, tarefasRD, pipe] = await Promise.all([
     carregarMetas(sb, "semana"),
     carregarMetas(sb, "mes"),
     sb.rpc("streak_atividades", { p_agente: agente.id }),
@@ -32,6 +33,8 @@ export default async function Hoje() {
     // tarefas pendentes no RD (agenda de follow-up), vencidas ou para hoje/amanhã
     sb.from("rd_tarefas").select("rd_id, assunto, vence_em, oportunidades(rd_id, nome)").eq("agente_id", agente.id)
       .eq("concluida", false).lte("vence_em", somarDias(hoje, 1) + "T23:59:59").order("vence_em"),
+    // agente de pipeline: previsão e negócios em risco desta pessoa
+    carregarReceita(sb, hoje, hoje, agente.id).catch(() => null),
   ]);
 
   // follow-up resolvido = houve atividade com o mesmo cliente depois de registrado
@@ -123,6 +126,16 @@ export default async function Hoje() {
           </ol>
         )}
       </section>
+
+      {pipe && (pipe.aberto.qtd > 0) && (
+        <Link href="/pipeline" className="block rounded-2xl border border-borda bg-superficie p-4">
+          <p className="titulo text-lg">Seu pipeline</p>
+          <p className="text-sm">Previsão: <b>{brl(pipe.previsao.d30)}</b> em 30 dias · <b>{brl(pipe.previsao.d90)}</b> em 90 dias</p>
+          {pipe.acoes.length > 0 && (
+            <p className="mt-1 text-xs text-suave">⚠️ {pipe.acoes.length} negócio{pipe.acoes.length > 1 ? "s" : ""} em risco · o maior: <b className="text-texto">{pipe.acoes[0].cliente ?? pipe.acoes[0].nome}</b> ({MOTIVO[pipe.acoes[0].motivo]?.rotulo.toLowerCase()})</p>
+          )}
+        </Link>
+      )}
 
       <Link href="/prospeccao" className="flex items-center justify-between rounded-2xl border border-marca/40 bg-marca/10 p-4">
         <span><b className="block">🔎 Buscar novas oportunidades</b><span className="text-xs text-suave">O agente pesquisa empresas com motivo para contratar agora</span></span>
