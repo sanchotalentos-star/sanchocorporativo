@@ -17,6 +17,8 @@ export default function Login() {
   const [semAcesso, setSemAcesso] = useState(false);
   useEffect(() => {
     setSemAcesso(new URLSearchParams(window.location.search).has("sem_acesso"));
+    // registro por voz chegou sem sessão: guarda para depois do login
+    try { if (window.location.hash.startsWith("#v=")) sessionStorage.setItem("voz_pendente", window.location.hash); } catch {}
     try { const e = localStorage.getItem("sancho_email"); if (e) setEmail(e); } catch { /* sem armazenamento local */ }
   }, []);
 
@@ -48,7 +50,9 @@ export default function Login() {
       return;
     }
     try { localStorage.setItem("sancho_email", email.trim().toLowerCase()); } catch { /* sem armazenamento local */ }
-    router.replace("/hoje");
+    let destino = "/hoje";
+    try { if (sessionStorage.getItem("voz_pendente")) destino = "/voz"; } catch {}
+    router.replace(destino);
     router.refresh();
   }
 
