@@ -58,7 +58,10 @@ export default async function Painel() {
           <h1 className="titulo text-3xl">Painel</h1>
           <p className="text-sm text-suave">{new Date(p.inicio + "T12:00:00Z").toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</p>
         </div>
-        <BotaoSincronizar ultima={ultima} />
+        <div className="flex flex-col items-end gap-2">
+          <BotaoSincronizar ultima={ultima} />
+          <span className="flex gap-3 text-xs"><Link href="/receita" className="text-marca-escura underline">Inteligência de Receita</Link><Link href="/relatorio" className="text-marca-escura underline">Relatório semanal</Link></span>
+        </div>
       </header>
 
       <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
