@@ -46,7 +46,25 @@ export function lerRss(xml: string, busca: string): Noticia[] {
 const chave = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 80);
 
 export async function buscarNoticias(f: FiltrosOrganicos, limite = 30): Promise<Noticia[]> {
-  const consultas = montarConsultas(f);
+  return buscarConsultas(montarConsultas(f), limite);
+}
+
+/** Consultas para eventos anunciados (a realizar) numa região: congressos, feiras, convenções, encontros. */
+export function consultasEventos(regiao: string, ano: number): string[] {
+  const r = regiao.trim() || "Brasil";
+  return [
+    `congresso ${ano} ${r}`,
+    `feira ${ano} ${r} (empresas OR negócios OR setor)`,
+    `(convenção OR "encontro nacional" OR "encontro regional") ${ano} ${r}`,
+    `(fórum OR summit OR seminário OR simpósio OR expo) ${ano} ${r}`,
+  ].map((c) => `${c} when:90d`);
+}
+
+const PALAVRAS_EVENTO = /\b(congresso|feira|conven[çc][ãa]o|encontro|summit|f[óo]rum|expo\w*|semana|festival|semin[áa]rio|simp[óo]sio|confer[êe]ncia|premia[çc][ãa]o|circuito|jornada|show|evento)/i;
+/** Mantém só manchetes que falam de um evento. */
+export const ehNoticiaDeEvento = (titulo: string) => PALAVRAS_EVENTO.test(titulo);
+
+export async function buscarConsultas(consultas: string[], limite = 30): Promise<Noticia[]> {
   const resultados = await Promise.all(consultas.map(async (q) => {
     const url = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
     try {

@@ -59,7 +59,7 @@ export default async function Painel() {
           <p className="text-sm text-suave">{new Date(p.inicio + "T12:00:00Z").toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</p>
         </div>
         <div className="flex flex-col items-end gap-2">
-          <BotaoSincronizar ultima={ultima} />
+          {eu.papel === "gestor" && <BotaoSincronizar ultima={ultima} />}
           <span className="flex gap-3 text-xs"><Link href="/receita" className="text-marca-escura underline">Inteligência de Receita</Link><Link href="/relatorio" className="text-marca-escura underline">Relatório semanal</Link></span>
         </div>
       </header>
@@ -74,7 +74,7 @@ export default async function Painel() {
       {metaCol && (
         <section className="rounded-2xl bg-texto p-4 text-white">
           <h2 className="titulo text-lg text-marca">🧡 Placar do time Sancho</h2>
-          <div className="mt-3 [&_.text-suave]:text-white/60 [&_.text-texto]:text-white [&_.bg-fundo]:bg-white/15"><MetaEditavel m={{ ...metaCol, nome: "Faturamento coletivo" }} periodo="mes" inicio={mes.periodo.inicio} /></div>
+          <div className="mt-3 [&_.text-suave]:text-white/60 [&_.text-texto]:text-white [&_.bg-fundo]:bg-white/15"><MetaEditavel m={{ ...metaCol, nome: "Faturamento coletivo" }} periodo="mes" inicio={mes.periodo.inicio} editavel={eu.papel === "gestor"} /></div>
         </section>
       )}
 
@@ -100,8 +100,8 @@ export default async function Painel() {
                   <span className="ml-auto text-xs text-suave group-open:rotate-180 transition">▾</span>
                 </summary>
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
-                  {minhas.map((l) => <MetaEditavel key={"s" + l.metrica} m={l} periodo="semana" inicio={semana.periodo.inicio} />)}
-                  {mesDele.map((l) => <MetaEditavel key={"m" + l.metrica} m={l} periodo="mes" inicio={mes.periodo.inicio} />)}
+                  {minhas.map((l) => <MetaEditavel key={"s" + l.metrica} m={l} periodo="semana" inicio={semana.periodo.inicio} editavel={eu.papel === "gestor"} />)}
+                  {mesDele.map((l) => <MetaEditavel key={"m" + l.metrica} m={l} periodo="mes" inicio={mes.periodo.inicio} editavel={eu.papel === "gestor"} />)}
                 </div>
               </details>
             );

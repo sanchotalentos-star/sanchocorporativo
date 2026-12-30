@@ -17,7 +17,10 @@ export async function supabaseServidor() {
   });
 }
 
-export type Agente = { id: string; nome: string; papel: "gestor" | "consultor" | "leitura" };
+export type Agente = { id: string; nome: string; papel: "gestor" | "supervisor" | "consultor" | "leitura" };
+
+/** Gestão e supervisão acompanham o time todo; só a gestão edita metas, senhas e sincronização. */
+export const ehSupervisao = (papel: string) => papel === "gestor" || papel === "supervisor";
 
 /** Agente logado (tabela `agentes` vinculada a auth.users). */
 export async function agenteAtual(): Promise<Agente | null> {

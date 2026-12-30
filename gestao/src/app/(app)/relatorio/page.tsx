@@ -5,13 +5,13 @@ import { brl } from "@/lib/farol";
 import { carregarMetas } from "@/lib/metas";
 import { dataBR, fimMes, fimSemana, hojeISO, inicioMes, inicioSemana, somarDias } from "@/lib/periodo";
 import { carregarReceita, linkRD, MOTIVO, NOME_VERTICAL } from "@/lib/receita";
-import { agenteAtual, supabaseServidor } from "@/lib/supabase/server";
+import { agenteAtual, ehSupervisao, supabaseServidor } from "@/lib/supabase/server";
 
 /** Agente CEO: relatório semanal com faturamento, margem, oportunidades, riscos, gargalos e decisões pendentes. */
 export default async function Relatorio({ searchParams }: { searchParams: Promise<{ semana?: string }> }) {
   const sp = await searchParams;
   const eu = (await agenteAtual())!;
-  if (eu.papel !== "gestor") redirect("/hoje");
+  if (!ehSupervisao(eu.papel)) redirect("/hoje");
   const hoje = hojeISO();
   const ini = inicioSemana(sp.semana && /^\d{4}-\d{2}-\d{2}$/.test(sp.semana) ? sp.semana : hoje);
   const fim = fimSemana(ini);

@@ -57,9 +57,9 @@ function ItemNoticia({ n, talentos, filtros, onSalvo }: { n: Noticia; talentos: 
 }
 
 /** Busca gratuita de gatilhos de venda no Google Notícias. */
-export function BuscaOrganica({ talentos }: { talentos: string[] }) {
+export function BuscaOrganica({ talentos, ocasiao = "", segmento = "" }: { talentos: string[]; ocasiao?: string; segmento?: string }) {
   const router = useRouter();
-  const [f, setF] = useState({ servico: "", segmento: "", regiao: "Ceará", ocasiao: "" });
+  const [f, setF] = useState({ servico: "", segmento, regiao: "Ceará", ocasiao });
   const [noticias, setNoticias] = useState<Noticia[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();

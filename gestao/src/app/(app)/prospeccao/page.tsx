@@ -2,11 +2,11 @@ import Link from "next/link";
 import { BuscaInteligencia } from "@/components/BuscaInteligencia";
 import { BuscaOrganica } from "@/components/BuscaOrganica";
 import { CartaoProspeccao, type Prospeccao } from "@/components/CartaoProspeccao";
-import { agenteAtual, supabaseServidor } from "@/lib/supabase/server";
+import { agenteAtual, ehSupervisao, supabaseServidor } from "@/lib/supabase/server";
 
 const FILTROS = [["nova", "Novas"], ["abordando", "Abordando"], ["virou_negociacao", "Viraram negociação"], ["descartada", "Descartadas"]] as const;
 
-export default async function Prospeccao({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+export default async function Prospeccao({ searchParams }: { searchParams: Promise<{ status?: string; ocasiao?: string; segmento?: string }> }) {
   const sp = await searchParams;
   const status = FILTROS.some(([s]) => s === sp.status) ? sp.status! : "nova";
   const eu = (await agenteAtual())!;
@@ -14,7 +14,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
   let q = sb.from("prospeccoes_sugeridas")
     .select("id, empresa, segmento, cidade, contexto, por_que_sancho, talentos_sugeridos, servico_sugerido, decisor_cargo, decisor_nome, decisor_perfil_url, contato_publico, abordagem, fontes, status, criada_em, agente_id")
     .eq("status", status).order("criada_em", { ascending: false }).limit(60);
-  if (eu.papel !== "gestor") q = q.eq("agente_id", eu.id);
+  if (!ehSupervisao(eu.papel)) q = q.eq("agente_id", eu.id);
   const [{ data }, { data: tals }] = await Promise.all([q, sb.from("talentos").select("nome").eq("ativo", true).order("nome")]);
   const lista = (data ?? []) as unknown as Prospeccao[];
 
@@ -24,7 +24,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
         <h1 className="titulo text-3xl">Prospecção ativa</h1>
         <p className="text-sm text-suave">Ache empresas com motivo para contratar agora. Tocar em &quot;Vou abordar&quot; conta como empresa mapeada e decisor identificado nas suas metas.</p>
       </header>
-      <BuscaOrganica talentos={(tals ?? []).map((t) => t.nome)} />
+      <BuscaOrganica talentos={(tals ?? []).map((t) => t.nome)} ocasiao={sp.ocasiao?.slice(0, 80)} segmento={sp.segmento?.slice(0, 80)} />
       {/* Agente com IA (pago): aparece só quando a chave da API do Claude estiver configurada no servidor */}
       {process.env.ANTHROPIC_API_KEY && <BuscaInteligencia talentos={(tals ?? []).map((t) => t.nome)} />}
       <nav className="flex gap-2 overflow-x-auto -mx-4 px-4">
