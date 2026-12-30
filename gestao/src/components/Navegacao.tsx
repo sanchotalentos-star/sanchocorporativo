@@ -18,11 +18,12 @@ function Icone({ d }: { d: string }) {
   );
 }
 
-export function Navegacao({ gestor }: { gestor: boolean }) {
+export function Navegacao({ gestor, supervisao = gestor }: { gestor: boolean; supervisao?: boolean }) {
   const rota = usePathname();
+  const painel = { href: "/painel", rotulo: "Painel", icone: "M4 20V10M10 20V4M16 20v-7M22 20H2" };
   const itens = gestor
-    ? [{ href: "/painel", rotulo: "Painel", icone: "M4 20V10M10 20V4M16 20v-7M22 20H2" }, ...ITENS.slice(0, 3), { href: "/metas", rotulo: "Metas", icone: "" }, ITENS[3]]
-    : ITENS;
+    ? [painel, ...ITENS.slice(0, 3), { href: "/metas", rotulo: "Metas", icone: "" }, ITENS[3]]
+    : supervisao ? [painel, ...ITENS] : ITENS;
   const ativo = (h: string) => rota.startsWith(h);
 
   return (

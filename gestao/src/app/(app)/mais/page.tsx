@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { AcessosTime } from "@/components/AcessosTime";
-import { agenteAtual, supabaseServidor } from "@/lib/supabase/server";
+import { agenteAtual, ehSupervisao, supabaseServidor } from "@/lib/supabase/server";
+
+const NOME_PAPEL: Record<string, string> = { gestor: "gestor", supervisor: "supervisora", consultor: "consultora", leitura: "leitura" };
 
 const ITENS = [
-  { href: "/painel", rotulo: "Painel da gestão", desc: "Faturamento, projeção, semáforo do time", gestor: true },
+  { href: "/painel", rotulo: "Painel da gestão", desc: "Faturamento, projeção, semáforo do time", supervisao: true },
   { href: "/metas", rotulo: "Metas", desc: "Base, desafio e superação · funil reverso", gestor: true },
-  { href: "/receita", rotulo: "💰 Inteligência de Receita", desc: "As 7 perguntas: vendido, recebido, a receber, aberto, previsão, riscos e ações", gestor: true },
-  { href: "/relatorio", rotulo: "📊 Relatório semanal", desc: "Resumo executivo do agente CEO para a reunião de segunda", gestor: true },
+  { href: "/receita", rotulo: "💰 Inteligência de Receita", desc: "As 7 perguntas: vendido, recebido, a receber, aberto, previsão, riscos e ações", supervisao: true },
+  { href: "/relatorio", rotulo: "📊 Relatório semanal", desc: "Resumo executivo do agente CEO para a reunião de segunda", supervisao: true },
+  { href: "/eventos", rotulo: "📅 Calendário de eventos", desc: "Eventos recorrentes e anunciados no Brasil, com a janela para prospectar" },
   { href: "/prospeccao", rotulo: "🔎 Prospecção ativa", desc: "Agente de inteligência de mercado: novas oportunidades com contexto e contato" },
   { href: "/pipeline", rotulo: "Pipeline", desc: "Espelho do RD Station" },
   { href: "/recebimentos", rotulo: "Recebimentos", desc: "Contratos ganhos a receber · marcar pagamento" },
@@ -27,7 +30,7 @@ export default async function Mais() {
     <div className="space-y-4">
       <h1 className="titulo text-3xl">Mais</h1>
       <ul className="space-y-2">
-        {ITENS.filter((i) => !i.gestor || eu.papel === "gestor").map((i) => (
+        {ITENS.filter((i) => ("gestor" in i ? eu.papel === "gestor" : "supervisao" in i ? ehSupervisao(eu.papel) : true)).map((i) => (
           <li key={i.href}><Link href={i.href} className="block rounded-2xl bg-superficie border border-borda p-4"><b>{i.rotulo}</b><span className="block text-sm text-suave">{i.desc}</span></Link></li>
         ))}
       </ul>
@@ -37,7 +40,7 @@ export default async function Mais() {
         {EM_BREVE.map(([r, f]) => <li key={r} className="rounded-xl border border-dashed border-borda p-3 text-sm">{r}<span className="block text-xs text-suave">{f}</span></li>)}
       </ul>
       <form action="/sair" method="post" className="pt-4 text-center">
-        <p className="text-sm text-suave">{eu.nome} · {eu.papel}</p>
+        <p className="text-sm text-suave">{eu.nome} · {NOME_PAPEL[eu.papel] ?? eu.papel}</p>
         <button className="mt-2 text-sm underline">Sair</button>
       </form>
     </div>

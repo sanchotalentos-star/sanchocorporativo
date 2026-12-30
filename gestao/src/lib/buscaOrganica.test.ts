@@ -39,3 +39,10 @@ test("decisor, links e mensagem", () => {
   assert.ok(m.includes("temos Wladson Sidney (mestre de cerimônias), que ajuda a deixar"));
   assert.ok(mensagemAbordagem({ consultora: "Ana", empresa: "X", gatilho: "Y" }).includes("temos talentos no nosso cast que ajudam a deixar"));
 });
+
+test("filtra manchetes que falam de evento", async () => {
+  const { ehNoticiaDeEvento } = await import("./buscaOrganica");
+  assert.equal(ehNoticiaDeEvento("Circuito cearense de feiras agropecuárias inclui Sobral em 2027"), true);
+  assert.equal(ehNoticiaDeEvento("Fortaleza recebe congresso nacional de cardiologia"), true);
+  assert.equal(ehNoticiaDeEvento("Relatório Focus prevê alta de 0,6% do PIB em 2027"), false);
+});

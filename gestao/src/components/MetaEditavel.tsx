@@ -6,7 +6,7 @@ import { BarraMeta } from "./BarraMeta";
 import type { LinhaMeta } from "@/lib/metas";
 
 /** Barra de meta com edição rápida (lápis) para a gestão: base, desafio e superação. */
-export function MetaEditavel({ m, periodo, inicio }: { m: LinhaMeta; periodo: "semana" | "mes"; inicio: string }) {
+export function MetaEditavel({ m, periodo, inicio, editavel = true }: { m: LinhaMeta; periodo: "semana" | "mes"; inicio: string; editavel?: boolean }) {
   const router = useRouter();
   const [editando, setEditando] = useState(false);
   const [v, setV] = useState({ base: String(m.base), desafio: String(m.desafio ?? ""), superacao: String(m.superacao ?? "") });
@@ -26,7 +26,7 @@ export function MetaEditavel({ m, periodo, inicio }: { m: LinhaMeta; periodo: "s
     <div className="group relative">
       <BarraMeta m={m} />
       {!editando ? (
-        <button onClick={() => setEditando(true)} aria-label={`Editar meta: ${m.nome}`}
+        editavel && <button onClick={() => setEditando(true)} aria-label={`Editar meta: ${m.nome}`}
           className="absolute -top-1 right-0 translate-x-full pl-1 text-suave opacity-60 hover:opacity-100 md:opacity-0 md:group-hover:opacity-100">✎</button>
       ) : (
         <div className="mt-2 rounded-xl border border-marca/40 bg-marca/5 p-2 text-texto">

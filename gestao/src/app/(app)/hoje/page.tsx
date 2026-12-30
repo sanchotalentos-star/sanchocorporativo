@@ -5,6 +5,9 @@ import { LancamentoRapido } from "@/components/LancamentoRapido";
 import { brl } from "@/lib/farol";
 import { carregarMetas } from "@/lib/metas";
 import { carregarReceita, MOTIVO } from "@/lib/receita";
+import { AcoesEvento } from "@/components/AcoesEvento";
+import { CATEGORIA, quando, tarefasDoDia } from "@/lib/eventos";
+import { carregarCalendario, chaveEdicao, ocasiaoDe } from "@/lib/eventosServidor";
 import { dataBR, hojeISO, somarDias } from "@/lib/periodo";
 import { agenteAtual, supabaseServidor } from "@/lib/supabase/server";
 
@@ -36,6 +39,12 @@ export default async function Hoje() {
     // agente de pipeline: previsão e negócios em risco desta pessoa
     carregarReceita(sb, hoje, hoje, agente.id).catch(() => null),
   ]);
+  // prospecção ativa: eventos com janela aberta viram tarefa diária de quem tem essa função
+  const { data: funcao } = await sb.from("agentes").select("prospeccao_eventos").eq("id", agente.id).maybeSingle();
+  const eventosHoje = funcao?.prospeccao_eventos
+    ? await carregarCalendario(sb, hoje).then(({ cal, acompanhamentos }) =>
+        tarefasDoDia(cal, new Set(acompanhamentos.filter((a) => a.agente_id === agente.id).map((a) => chaveEdicao(a.evento_id, a.edicao))))).catch(() => null)
+    : null;
 
   // follow-up resolvido = houve atividade com o mesmo cliente depois de registrado
   const ultimaPorCliente = new Map<string, string>();
@@ -126,6 +135,26 @@ export default async function Hoje() {
           </ol>
         )}
       </section>
+
+      {eventosHoje && eventosHoje.length > 0 && (
+        <section className="rounded-2xl border border-marca/40 bg-superficie p-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="titulo text-lg">Eventos para prospectar hoje</p>
+            <Link href="/eventos" className="text-xs text-marca-escura underline">calendário</Link>
+          </div>
+          <p className="text-xs text-suave">Janelas abertas que fecham primeiro. Busque empresas, aborde e marque como prospectado.</p>
+          <ul className="mt-3 space-y-3">
+            {eventosHoje.map((i) => (
+              <li key={i.evento.id} className="border-t border-borda pt-3 first:border-0 first:pt-0">
+                <p className="text-xs font-semibold text-marca-escura">{CATEGORIA[i.evento.categoria]} · {quando(i)}{i.edicao.anoTodo ? "" : ` · até ${dataBR(i.janela.fecha)}`}</p>
+                <p className="font-semibold">{i.evento.nome}</p>
+                <p className="mb-2 text-sm text-suave">Abordar: {i.evento.publico ?? i.evento.organizador ?? "organizadores"}</p>
+                <AcoesEvento eventoId={i.evento.id} edicao={i.edicao.inicio} ocasiao={ocasiaoDe(i.evento.nome)} status={null} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {pipe && (pipe.aberto.qtd > 0) && (
         <Link href="/pipeline" className="block rounded-2xl border border-borda bg-superficie p-4">
